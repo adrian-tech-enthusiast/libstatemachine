@@ -6,9 +6,9 @@
 
 A C library for finite-state machines. You write a table that says what each state does with each
 event. The library takes the step, and refuses what the table doesn't name. In your tests, it also
-checks the table itself.
-
-It is in development, with no release yet.
+checks the table itself. The model is the machine that
+[George H. Mealy](https://doi.org/10.1002/j.1538-7305.1955.tb03788.x) described in 1955: what to do
+belongs to the transition.
 
 ## What a state machine is
 
@@ -42,9 +42,44 @@ Parsers, network protocols and the menus of a device work in the same way.
   the same one.
 - **No memory and no output:** the library allocates nothing and prints nothing.
 
+## Standards and papers
+
+| Source | What the library takes from it | Where |
+|---|---|---|
+| George H. Mealy, ["A Method for Synthesizing Sequential Circuits"](https://doi.org/10.1002/j.1538-7305.1955.tb03788.x), Bell System Technical Journal, 1955 | the machine: the state and the event together give the output, which is the action here, and the next state | `struct state_machine_transition`, `state_machine_step()` |
+| Richard A. DeMillo, Richard J. Lipton and Frederick G. Sayward, ["Hints on Test Data Selection: Help for the Practicing Programmer"](https://doi.org/10.1109/C-M.1978.218136), Computer, 1978 | mutation testing: make one small mistake at a time, and see whether the tests notice | `state_machine_make_change()` |
+
+What is different: a machine of this library may refuse an event, and the changes are made to the
+table, not to the code of the program.
+
 ## Requirements
 
 You need a C11 compiler, such as `gcc` or `clang`, and nothing else.
+
+## Installation
+
+The newest version is on the
+[releases page](https://github.com/adrian-tech-enthusiast/libstatemachine/releases). These commands
+install version 1.0.0:
+
+1. Download the library and its header. A program that only steps needs the header alone:
+
+   ```bash
+   VERSION=v1.0.0
+   sudo curl -fL https://raw.githubusercontent.com/adrian-tech-enthusiast/libstatemachine/$VERSION/include/state_machine.h -o /usr/local/include/state_machine.h
+   sudo curl -fL https://github.com/adrian-tech-enthusiast/libstatemachine/releases/download/$VERSION/libstatemachine.so -o /usr/local/lib/libstatemachine.so
+   ```
+
+2. Tell the system where the library is. The second command prints the path when it is found:
+
+   ```bash
+   sudo ldconfig
+   ldconfig -p | grep libstatemachine.so
+   ```
+
+To put the library into your program instead, link `libstatemachine.a` from the same release. To build
+the library yourself, clone the repository, run `.github/build.sh`, and then
+`sudo .github/build.sh install`, which writes to `/usr/local`, or to the folder in `PREFIX`.
 
 ## Usage
 
@@ -243,7 +278,11 @@ int main(void) {
   for (size_t i = 0; i < change_count; i++) {
     struct state_machine_transition room[TICKET_STATE_COUNT * ON_COUNT];
     struct state_machine_change change;
-    state_machine_make_change(&ticket_machine, i, room, TICKET_STATE_COUNT * ON_COUNT, &change);
+    if (state_machine_make_change(&ticket_machine, i, room, TICKET_STATE_COUNT * ON_COUNT, &change) != 0) {
+      printf("Change %zu can't be made.\n", i);
+      failures++;
+      continue;
+    }
     int is_unnoticed = pass_checks(&change.machine);
     if (is_unnoticed != is_harmless(&change)) {
       const char *what = is_unnoticed ? "isn't noticed" : "is in the list, but it is noticed";
