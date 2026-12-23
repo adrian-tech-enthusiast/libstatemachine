@@ -5,7 +5,8 @@
 | ![C11](.github/language.svg) | [![coverage](.github/coverage.svg)](https://github.com/adrian-tech-enthusiast/libstatemachine/actions/workflows/unit-tests.yml) |
 
 A C library for finite-state machines. You write a table that says what each state does with each
-event. The library takes the step, and refuses what the table doesn't name.
+event. The library takes the step, and refuses what the table doesn't name. In your tests, it also
+checks the table itself.
 
 It is in development, with no release yet.
 
@@ -30,8 +31,13 @@ Parsers, network protocols and the menus of a device work in the same way.
 - **A forgotten entry refuses.** C fills it with zeros. In a table of your own, zeros often mean "do
   the first action, and go to the first state". Here they refuse the event.
 - **Nothing is read outside of the table,** whatever number comes in as a state or an event.
-- **It costs nothing:** the two functions stand in the header, and the compiler puts them into your
-  loop. There is nothing to link.
+- **It costs next to nothing:** the step stands in the header, and the compiler puts it into your
+  loop. A CSV parser took 0.143 to 0.146 seconds for 21 MB with it, and 0.141 to 0.142 with a table
+  and a search of its own. A program that only steps links nothing.
+- **It checks your table:** `state_machine_check()` finds an entry that is missing, a number that is
+  wrong, a state that is never reached and one that leads to no end.
+- **It checks your tests:** `state_machine_make_change()` gives you copies of the table with one wrong
+  entry each. When your tests still pass, they don't look at that entry.
 - **One table for many:** a machine holds no state. A thousand orders, or a thousand threads, can use
   the same one.
 - **No memory and no output:** the library allocates nothing and prints nothing.
@@ -131,11 +137,148 @@ That isn't possible now.
   does the same as an entry that is missing, and shows a reader that nobody forgot it.
 - **Give the address of the whole table,** `&transitions`. The compiler takes any address there, so
   it can't warn about a wrong one.
-- **Check the next states once, in a test.** One that is outside of the table is taken over as it is,
+- **Check your table once, in a test.** A next state that is outside of it is taken over as it is,
   and every later event is then refused. A program that uses the state as an index of its own array,
-  such as a list of names, would read outside of that array.
+  such as a list of names, would read outside of that array. `state_machine_check()` finds it.
 - **Look before you step:** `state_machine_find()` gives the entry and changes nothing. It is for a
   program that has to do something else before it goes on, or that asks which events are possible now.
+
+### Example: test the table
+
+A table that compiles can still be wrong. And a test that runs every line of a program doesn't show
+that it looks at every entry of a table: an entry isn't a line of code. This test finds both. Its
+machine is a ticket for a concert.
+
+```c
+#include <stdio.h>
+#include <stdlib.h>
+#include <state_machine.h>
+
+enum ticket_state { TICKET_NEW, TICKET_USED, TICKET_EXPIRED, TICKET_STATE_COUNT };
+enum ticket_event { ON_SCAN, ON_MIDNIGHT, ON_COUNT };
+enum ticket_action { ACTION_OPEN_GATE = 1, ACTION_PUT_AWAY };
+
+static const struct state_machine_transition transitions[TICKET_STATE_COUNT][ON_COUNT] = {
+  [TICKET_NEW] = {
+    [ON_SCAN] = {ACTION_OPEN_GATE, TICKET_USED},
+    [ON_MIDNIGHT] = {ACTION_PUT_AWAY, TICKET_EXPIRED},
+  },
+  [TICKET_USED] = {
+    [ON_SCAN] = {STATE_MACHINE_REFUSED, 0},
+    [ON_MIDNIGHT] = {STATE_MACHINE_REFUSED, 0},
+  },
+  [TICKET_EXPIRED] = {
+    [ON_SCAN] = {STATE_MACHINE_REFUSED, 0},
+    [ON_MIDNIGHT] = {STATE_MACHINE_REFUSED, 0},
+  },
+};
+
+static const struct state_machine ticket_machine = {
+  .table = &transitions,
+  .state_count = TICKET_STATE_COUNT,
+  .event_count = ON_COUNT,
+  .last_action = ACTION_PUT_AWAY
+};
+
+// Your own checks: what a user sees after some events. They take the machine as an argument, so
+// that they can run with a changed one.
+static int pass_checks(const struct state_machine *machine) {
+  const int events[2][3] = {{ON_SCAN, ON_SCAN, ON_MIDNIGHT}, {ON_MIDNIGHT, ON_SCAN, ON_MIDNIGHT}};
+  const int first_actions[2] = {ACTION_OPEN_GATE, ACTION_PUT_AWAY};
+  for (int i = 0; i < 2; i++) {
+    int state = TICKET_NEW;
+    int first_action = state_machine_step(machine, &state, events[i][0]);
+    int second_action = state_machine_step(machine, &state, events[i][1]);
+    int third_action = state_machine_step(machine, &state, events[i][2]);
+    if (first_action != first_actions[i] || second_action > 0 || third_action > 0) {
+      return 0;
+    }
+  }
+  return 1;
+}
+
+// The changes that no user can notice: the entry, what it says after the change, and why.
+struct harmless_change {
+  int state;
+  int event;
+  int action;
+  int next_state;
+  const char *reason;
+};
+
+static const struct harmless_change harmless_changes[] = {
+  {TICKET_NEW, ON_SCAN, ACTION_OPEN_GATE, TICKET_EXPIRED, "a used ticket and an expired one refuse the same"},
+  {TICKET_NEW, ON_MIDNIGHT, ACTION_PUT_AWAY, TICKET_USED, "a used ticket and an expired one refuse the same"},
+};
+
+static int is_harmless(const struct state_machine_change *change) {
+  for (size_t i = 0; i < sizeof(harmless_changes) / sizeof(harmless_changes[0]); i++) {
+    const struct harmless_change *harmless = &harmless_changes[i];
+    int is_same_entry = harmless->state == change->state && harmless->event == change->event;
+    int is_same_action = harmless->action == change->transition.action;
+    if (is_same_entry && is_same_action && harmless->next_state == change->transition.next_state) {
+      return 1;
+    }
+  }
+  return 0;
+}
+
+int main(void) {
+  // Is the table right by itself?
+  const int end_states[] = {TICKET_USED, TICKET_EXPIRED};
+  unsigned char marks[TICKET_STATE_COUNT];
+  struct state_machine_finding finding = state_machine_check(&ticket_machine, end_states, 2, marks, sizeof(marks));
+  if (finding.problem != STATE_MACHINE_NO_PROBLEM) {
+    printf("Problem %d at state %d, event %d.\n", (int)finding.problem, finding.state, finding.event);
+    return EXIT_FAILURE;
+  }
+
+  // Do the checks notice each wrong entry, but for those that make no difference?
+  size_t change_count = state_machine_count_changes(&ticket_machine);
+  if (pass_checks(&ticket_machine) == 0 || change_count == 0) {
+    printf("The checks fail with the right table, or it has no changes.\n");
+    return EXIT_FAILURE;
+  }
+  int failures = 0;
+  for (size_t i = 0; i < change_count; i++) {
+    struct state_machine_transition room[TICKET_STATE_COUNT * ON_COUNT];
+    struct state_machine_change change;
+    state_machine_make_change(&ticket_machine, i, room, TICKET_STATE_COUNT * ON_COUNT, &change);
+    int is_unnoticed = pass_checks(&change.machine);
+    if (is_unnoticed != is_harmless(&change)) {
+      const char *what = is_unnoticed ? "isn't noticed" : "is in the list, but it is noticed";
+      printf("State %d, event %d, changed to action %d and state %d: it %s.\n", change.state, change.event,
+             change.transition.action, change.transition.next_state, what);
+      failures++;
+    }
+  }
+  printf("%zu changes, %d of them wrong.\n", change_count, failures);
+  return failures == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
+}
+```
+
+It prints:
+
+```
+16 changes, 0 of them wrong.
+```
+
+- **A change that nobody can notice** isn't a gap in the tests. Here, two states refuse the same
+  events, so it makes no difference which of them comes next. The list names each one with its reason.
+- **The list stays true:** a change that is in it and is noticed fails too.
+- **The ends** are the states in which a run may stop. A machine that runs for ever, such as a traffic
+  light, names state 0. The check then says whether it can always get back to its start.
+- **It takes a moment for a large table:** all changes of a table with 1,000 entries copy it many
+  thousand times.
+
+### Compiling
+
+A program that only steps needs the header, and links nothing. One that checks its table links the
+library:
+
+```bash
+gcc -o my_test my_test.c -lstatemachine
+```
 
 ## API
 
@@ -144,17 +287,20 @@ Each function is described in [`include/state_machine.h`](include/state_machine.
 | Name | What it is |
 |---|---|
 | `struct state_machine_transition` | an entry of the table: an action, and the next state |
-| `struct state_machine` | the address of a table, and the numbers of its states and events |
+| `struct state_machine` | the address of a table, and the numbers of its states, events and actions |
 | `state_machine_step()` | goes to the next state, and gives the action |
 | `state_machine_find()` | gives the entry for a state and an event, or `NULL` when it is refused |
+| `state_machine_check()` | finds the first problem of a table |
+| `state_machine_count_changes()` | says how many wrong copies of a table there are, with one changed entry each |
+| `state_machine_make_change()` | makes one of them |
 
 ## Contributing
 
 Bug reports and pull requests are welcome.
 
 1. Fork the repository, and create a branch for your change.
-2. Make the change with a test for it, and run `.github/build.sh`, which builds the tests and runs
-   them.
+2. Make the change with a test for it, and run `.github/build.sh`, which builds the library and runs
+   the tests.
 3. Open a pull request that says what you changed and why.
 
 ## License

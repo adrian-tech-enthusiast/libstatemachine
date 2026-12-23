@@ -3,6 +3,7 @@
 #include <prng.h>
 #include <test.h>
 #include "../include/state_machine.h"
+#include "random_numbers.h"
 #include "random_unit_tests.h"
 
 /**
@@ -91,23 +92,6 @@ struct rule_list {
 };
 
 /**
- * Pick a random number.
- *
- * @param struct prng *prng
- *   The random numbers.
- * @param int first
- *   The smallest one.
- * @param int last
- *   The largest one.
- *
- * @return int
- *   The number.
- */
-static int pick(struct prng *prng, int first, int last) {
-  return first + (int)prng_next_below(prng, (uint64_t)(last - first + 1));
-}
-
-/**
  * Write a random table, and only the rules that accept into the list, the last one
  * first.
  *
@@ -125,12 +109,12 @@ static void write_random_table(struct prng *prng, struct state_machine_transitio
   int entry_count = machine->state_count * machine->event_count;
   for (int i = entry_count - 1; i >= 0; i--) {
     // One next state in ten is outside of the table.
-    int is_outside = (pick(prng, 1, 10) == 1);
-    int next_state = pick(prng, 0, machine->state_count - 1);
+    int is_outside = (pick_number(prng, 1, 10) == 1);
+    int next_state = pick_number(prng, 0, machine->state_count - 1);
     if (is_outside != 0) {
-      next_state = (pick(prng, 0, 1) == 0) ? -1 : machine->state_count;
+      next_state = (pick_number(prng, 0, 1) == 0) ? -1 : machine->state_count;
     }
-    struct state_machine_transition transition = {pick(prng, -2, 6), next_state};
+    struct state_machine_transition transition = {pick_number(prng, -2, 6), next_state};
     transitions[i] = transition;
     if (transition.action > 0) {
       struct rule rule = {i / machine->event_count, i % machine->event_count, transition.action, next_state};
@@ -179,21 +163,21 @@ static int follow_rules(const struct rule_list *list, int *state, int event) {
 static size_t compare_one_table(struct prng *prng, size_t *accepted_count) {
   struct state_machine_transition transitions[MAX_STATE_COUNT * MAX_EVENT_COUNT];
   struct state_machine machine = {.table = &transitions};
-  machine.state_count = pick(prng, 1, MAX_STATE_COUNT);
-  machine.event_count = pick(prng, 1, MAX_EVENT_COUNT);
+  machine.state_count = pick_number(prng, 1, MAX_STATE_COUNT);
+  machine.event_count = pick_number(prng, 1, MAX_EVENT_COUNT);
   struct rule_list list;
   write_random_table(prng, transitions, &machine, &list);
 
   size_t difference_count = 0;
   int state = 0;
   for (int i = 0; i < STEP_COUNT; i++) {
-    int event = pick(prng, -1, machine.event_count);
+    int event = pick_number(prng, -1, machine.event_count);
     int other_state = state;
     int action = state_machine_step(&machine, &state, event);
     int other_action = follow_rules(&list, &other_state, event);
     difference_count += (action != other_action) || (state != other_state);
     if (other_action == STATE_MACHINE_REFUSED) {
-      state = pick(prng, -1, machine.state_count);
+      state = pick_number(prng, -1, machine.state_count);
     } else {
       (*accepted_count)++;
     }
