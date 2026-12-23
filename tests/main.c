@@ -1,7 +1,11 @@
 #include <stdio.h>
 #include <stdlib.h>
+#include "change_unit_tests.h"
+#include "check_unit_tests.h"
+#include "random_table_unit_tests.h"
 #include "random_unit_tests.h"
 #include "step_unit_tests.h"
+#include "table_unit_tests.h"
 
 /**
  * Run every unit test.
@@ -12,6 +16,10 @@
 int main(void) {
   int failures = run_step_unit_tests();
   failures += run_random_unit_tests();
+  failures += run_table_unit_tests();
+  failures += run_check_unit_tests();
+  failures += run_change_unit_tests();
+  failures += run_random_table_unit_tests();
   if (failures > 0) {
     printf("%d checks failed.\n", failures);
     return EXIT_FAILURE;
