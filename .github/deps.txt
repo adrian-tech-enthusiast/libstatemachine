@@ -1,0 +1,4 @@
+# The libraries this one needs, in dependency order: name, tag, and public or private. Only the tests need one.
+liballocator v1.0.0 public tests
+libtest v1.0.0 public tests
+libprng v2.0.0 public tests
