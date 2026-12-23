@@ -17,6 +17,10 @@
  *
  * The program numbers its states and events from 0, and its actions from 1, best
  * with an enum for each.
+ *
+ * @see https://doi.org/10.1002/j.1538-7305.1955.tb03788.x George H. Mealy, "A Method
+ *   for Synthesizing Sequential Circuits", 1955: the state and the event together
+ *   give the output, which is the action here, and the next state.
  */
 #ifndef STATE_MACHINE_H
 #define STATE_MACHINE_H
@@ -313,6 +317,9 @@ size_t state_machine_count_changes(const struct state_machine *machine);
 /**
  * Copy a machine, and make one of the changes to its table. The machine itself stays
  * as it is.
+ *
+ * @see https://doi.org/10.1109/C-M.1978.218136 DeMillo, Lipton and Sayward, "Hints on
+ *   Test Data Selection: Help for the Practicing Programmer", 1978: mutation testing.
  *
  * @param const struct state_machine *machine
  *   The machine.
