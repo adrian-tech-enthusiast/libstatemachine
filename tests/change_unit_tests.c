@@ -70,6 +70,164 @@ static int is_same_entry(struct state_machine_transition first, struct state_mac
 }
 
 /**
+ * Tell whether two machines say the same. A struct is compared field by field,
+ * never with memcmp(): the bytes between its fields are never set.
+ *
+ * @param struct state_machine first
+ *   The one.
+ * @param struct state_machine second
+ *   The other.
+ *
+ * @return int
+ *   1 when they do; otherwise 0.
+ */
+static int is_same_machine(struct state_machine first, struct state_machine second) {
+  if (first.table != second.table) {
+    return 0;
+  }
+  if (first.state_count != second.state_count) {
+    return 0;
+  }
+  if (first.event_count != second.event_count) {
+    return 0;
+  }
+  if (first.last_action != second.last_action) {
+    return 0;
+  }
+  return 1;
+}
+
+/**
+ * Tell whether two changes say the same. A struct is compared field by field,
+ * never with memcmp(): the bytes between its fields are never set.
+ *
+ * @param struct state_machine_change first
+ *   The one.
+ * @param struct state_machine_change second
+ *   The other.
+ *
+ * @return int
+ *   1 when they do; otherwise 0.
+ */
+static int is_same_change(struct state_machine_change first, struct state_machine_change second) {
+  if (is_same_machine(first.machine, second.machine) == 0) {
+    return 0;
+  }
+  if (first.state != second.state) {
+    return 0;
+  }
+  if (first.event != second.event) {
+    return 0;
+  }
+  return is_same_entry(first.transition, second.transition);
+}
+
+/**
+ * Tell whether two rooms hold the same entries.
+ *
+ * @param const struct state_machine_transition *first
+ *   The one.
+ * @param const struct state_machine_transition *second
+ *   The other.
+ * @param size_t count
+ *   The number of entries in each.
+ *
+ * @return int
+ *   1 when they do; otherwise 0.
+ */
+static int is_same_room(const struct state_machine_transition *first, const struct state_machine_transition *second, size_t count) {
+  for (size_t i = 0; i < count; i++) {
+    if (is_same_entry(first[i], second[i]) == 0) {
+      return 0;
+    }
+  }
+  return 1;
+}
+
+/**
+ * Check that is_same_machine() notices each field it compares, so a refusal that
+ * writes one field is seen. It replaces a memcmp() of a whole struct, whose
+ * padding bytes are never set.
+ *
+ * @return int
+ *   The number of checks that failed.
+ */
+static int check_same_machines(void) {
+  const struct state_machine_transition entries[] = {{1, 0}, {2, 1}};
+  struct state_machine machine = {.table = entries, .state_count = 2, .event_count = 1, .last_action = 2};
+  struct state_machine other = machine;
+  int is_same = is_same_machine(machine, other);
+  int failures = unit_test_report(CHANGE, (is_same != 0), "the same machine");
+  other.table = NULL;
+  is_same = is_same_machine(machine, other);
+  failures += unit_test_report(CHANGE, (is_same == 0), "a machine with no table");
+  other = machine;
+  other.state_count = 3;
+  is_same = is_same_machine(machine, other);
+  failures += unit_test_report(CHANGE, (is_same == 0), "a machine with another state count");
+  other = machine;
+  other.event_count = 2;
+  is_same = is_same_machine(machine, other);
+  failures += unit_test_report(CHANGE, (is_same == 0), "a machine with another event count");
+  other = machine;
+  other.last_action = 3;
+  is_same = is_same_machine(machine, other);
+  return failures + unit_test_report(CHANGE, (is_same == 0), "a machine with another last action");
+}
+
+/**
+ * Check that is_same_change() notices each field it compares, so a refusal that
+ * writes one field is seen.
+ *
+ * @return int
+ *   The number of checks that failed.
+ */
+static int check_same_changes(void) {
+  const struct state_machine_transition entries[] = {{1, 0}, {2, 1}};
+  struct state_machine machine = {.table = entries, .state_count = 2, .event_count = 1, .last_action = 2};
+  struct state_machine_change change = {.machine = machine, .state = 0, .event = 0, .transition = {1, 0}};
+  struct state_machine_change change_other = change;
+  int is_same = is_same_change(change, change_other);
+  int failures = unit_test_report(CHANGE, (is_same != 0), "the same change");
+  change_other.machine.state_count = 3;
+  is_same = is_same_change(change, change_other);
+  failures += unit_test_report(CHANGE, (is_same == 0), "a change with another machine");
+  change_other = change;
+  change_other.state = 1;
+  is_same = is_same_change(change, change_other);
+  failures += unit_test_report(CHANGE, (is_same == 0), "a change with another state");
+  change_other = change;
+  change_other.event = 1;
+  is_same = is_same_change(change, change_other);
+  failures += unit_test_report(CHANGE, (is_same == 0), "a change with another event");
+  change_other = change;
+  change_other.transition.action = 2;
+  is_same = is_same_change(change, change_other);
+  return failures + unit_test_report(CHANGE, (is_same == 0), "a change with another transition");
+}
+
+/**
+ * Check that is_same_room() notices a difference in each entry, so a refusal that
+ * writes one entry is seen.
+ *
+ * @return int
+ *   The number of checks that failed.
+ */
+static int check_same_rooms(void) {
+  struct state_machine_transition room_first[] = {{1, 0}, {2, 1}};
+  struct state_machine_transition room_second[] = {{1, 0}, {2, 1}};
+  int is_same = is_same_room(room_first, room_second, 2);
+  int failures = unit_test_report(CHANGE, (is_same != 0), "the same room");
+  room_second[1].next_state = 0;
+  is_same = is_same_room(room_first, room_second, 2);
+  failures += unit_test_report(CHANGE, (is_same == 0), "a room with another last entry");
+  room_second[1].next_state = 1;
+  room_second[0].action = 9;
+  is_same = is_same_room(room_first, room_second, 2);
+  return failures + unit_test_report(CHANGE, (is_same == 0), "a room with another first entry");
+}
+
+/**
  * Make one change, and compare everything that it gives.
  *
  * @param const struct state_machine *machine
@@ -198,7 +356,9 @@ static int check_refusal(const struct state_machine *machine, size_t number, siz
   memset(&change, 99, sizeof(change));
   memset(&change_before, 99, sizeof(change_before));
   int status = state_machine_make_change(machine, number, room, room_count, &change);
-  int is_untouched = (memcmp(room, room_before, sizeof(room)) == 0) && (memcmp(&change, &change_before, sizeof(change)) == 0);
+  int is_room_untouched = is_same_room(room, room_before, MAX_ENTRY_COUNT);
+  int is_change_untouched = is_same_change(change, change_before);
+  int is_untouched = (is_room_untouched != 0) && (is_change_untouched != 0);
   return unit_test_report(CHANGE, (status == 1) && (is_untouched != 0), name);
 }
 
@@ -325,7 +485,10 @@ static int check_forgotten_entry(void) {
 
 /** {@inheritdoc} */
 int run_change_unit_tests(void) {
-  int failures = check_lists();
+  int failures = check_same_machines();
+  failures += check_same_changes();
+  failures += check_same_rooms();
+  failures += check_lists();
   failures += check_refusals();
   failures += check_largest_action();
   failures += check_forgotten_entry();
