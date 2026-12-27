@@ -167,7 +167,8 @@ That isn't possible now.
 ### Good to know
 
 - **The state is an `int`,** also when you have an enum for it, because `state_machine_step()`
-  writes the next one into it. State 0 is where a machine starts.
+  writes the next one into it. The ends are an array of `int` too. State 0 is where a machine
+  starts.
 - **Refuse on purpose:** write `STATE_MACHINE_REFUSED` for an event that a state doesn't take. It
   does the same as an entry that is missing, and shows a reader that nobody forgot it.
 - **Give the address of the whole table,** `&transitions`. The compiler takes any address there, so

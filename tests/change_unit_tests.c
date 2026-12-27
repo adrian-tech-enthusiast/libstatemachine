@@ -561,6 +561,8 @@ static const struct named_machine wrong_machines[] = {
   {"no action", {right_table, 2, 1, 0, NULL, 0}},
   {"more bytes than a size_t can hold", {right_table, INT_MAX, INT_MAX, INT_MAX, NULL, 0}},
   {"more changes than a size_t can hold", {right_table, 1 << 30, 1 << 30, INT_MAX, NULL, 0}},
+  {"few states with more changes than a size_t can hold", {right_table, 8, INT_MAX, INT_MAX, NULL, 0}},
+  {"few actions with more changes than a size_t can hold", {right_table, 1 << 30, 1 << 30, 1, NULL, 0}},
   {"a table with a missing entry", {forgotten_table, 2, 1, 1, NULL, 0}},
 };
 

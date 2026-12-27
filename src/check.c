@@ -4,7 +4,6 @@
  *   one leads to an end.
  */
 
-#include <string.h>
 #include "table.h"
 
 /**
@@ -166,6 +165,20 @@ static int find_unmarked_state(const struct state_machine *machine, const unsign
 }
 
 /**
+ * Take the mark away from each state.
+ *
+ * @param const struct state_machine *machine
+ *   The machine.
+ * @param unsigned char *marks
+ *   Room for a byte for each state. Each becomes 0.
+ */
+static void clear_marks(const struct state_machine *machine, unsigned char *marks) {
+  for (int state = 0; state < machine->state_count; state++) {
+    marks[state] = 0;
+  }
+}
+
+/**
  * Find a state to which no events lead from state 0.
  *
  * @param const struct state_machine *machine
@@ -177,12 +190,12 @@ static int find_unmarked_state(const struct state_machine *machine, const unsign
  *   The first one, or NO_STATE when all are reached.
  */
 static int find_state_never_reached(const struct state_machine *machine, unsigned char *marks) {
-  memset(marks, 0, (size_t)machine->state_count);
+  clear_marks(machine, marks);
   marks[0] = 1;
-  int new_count = 1;
-  while (new_count > 0) {
+  int new_count = 0;
+  do {
     new_count = mark_one_step_forwards(machine, marks);
-  }
+  } while (new_count > 0);
   return find_unmarked_state(machine, marks);
 }
 
@@ -198,15 +211,15 @@ static int find_state_never_reached(const struct state_machine *machine, unsigne
  *   The first one, or NO_STATE when each leads to an end.
  */
 static int find_state_without_end(const struct state_machine *machine, unsigned char *marks) {
-  memset(marks, 0, (size_t)machine->state_count);
+  clear_marks(machine, marks);
   for (int i = 0; i < machine->end_count; i++) {
     int end_state = machine->end_states[i];
     marks[end_state] = 1;
   }
-  int new_count = machine->end_count;
-  while (new_count > 0) {
+  int new_count = 0;
+  do {
     new_count = mark_one_step_backwards(machine, marks);
-  }
+  } while (new_count > 0);
   return find_unmarked_state(machine, marks);
 }
 

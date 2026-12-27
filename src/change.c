@@ -148,7 +148,7 @@ static int skip_own_number(int number, int own_number) {
  * @return struct state_machine_transition
  *   The changed entry.
  */
-static struct state_machine_transition create_changed_entry(const struct state_machine *machine, const struct entry_change *change) {
+static struct state_machine_transition change_entry(const struct state_machine *machine, const struct entry_change *change) {
   struct state_machine_transition transition = state_machine_table_read(machine, change->entry);
   size_t last_action = (size_t)machine->last_action;
   if (transition.action == STATE_MACHINE_REFUSED) {
@@ -220,9 +220,10 @@ int state_machine_make_change(const struct state_machine *machine, size_t number
   }
   struct entry_change entry_change = find_entry_change(machine, number);
   struct state_machine_place place = state_machine_table_find_place(machine, entry_change.entry);
-  struct state_machine_transition changed = create_changed_entry(machine, &entry_change);
+  struct state_machine_transition changed = change_entry(machine, &entry_change);
 
-  // The room can stand inside its own entries, and is written over then.
+  // The struct of the room can itself lie in the entries. The copy then writes over it,
+  // so the address of the entries is read before.
   struct state_machine_transition *entries = room->entries;
   size_t table_size = state_machine_table_size(machine);
   memcpy(entries, machine->table, table_size);
