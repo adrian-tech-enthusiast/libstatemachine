@@ -95,7 +95,7 @@ struct state_machine {
    * read it. A program that only steps can leave it out, and then it is 0: those
    * refuse the machine, as they do with every count below 1.
    *
-   * Nothing finds a number that is too large, because two tables can share the
+   * The library can't know that this number is too large: two tables can share the
    * actions of one enum. The changes then try actions that no entry can have.
    *
    * @var int last_action.
@@ -245,7 +245,9 @@ struct state_machine_change {
 };
 
 /**
- * Find what a state does with an event.
+ * Find what a state does with an event. The state comes first, in the order of the
+ * table: transitions[state][event]. Both are an int, so no compiler tells when they are
+ * swapped.
  *
  * @param const struct state_machine *machine
  *   The machine.
@@ -346,8 +348,9 @@ struct state_machine_finding state_machine_check(const struct state_machine *mac
  *   The machine.
  *
  * @return size_t
- *   The number of changes. 0 when the machine is NULL or has no table, a number of it
- *   is below 1, an entry is wrong, or a size_t can't hold what the table needs.
+ *   The number of changes. 0 when the machine is NULL or has no table, one of its three
+ *   counts for states, events and actions is below 1, an entry is wrong, or a size_t
+ *   can't hold what the table needs.
  *
  *   A right table has at least one change, so 0 always means that the machine was
  *   refused. Look at it before a loop over the changes: a loop that never runs tests
