@@ -1,3 +1,8 @@
+/**
+ * @file step_unit_tests.c
+ * @brief The tests of the search and the step, with tables that are written by hand.
+ */
+
 #include <limits.h>
 #include <stddef.h>
 #include <test.h>
@@ -128,12 +133,12 @@ struct step_case {
 static int check_step(const struct state_machine *machine, const struct step_case *step) {
   int state = step->state;
   int action = state_machine_step(machine, &state, step->event);
-  int failures = unit_test_report(STEP, (action == step->expected_action) && (state == step->expected_state), step->name);
+  int failures = unit_test_report(STEP, action == step->expected_action && state == step->expected_state, step->name);
 
   const struct state_machine_transition *transition = state_machine_find(machine, step->state, step->event);
   int is_right = (transition == NULL);
   if (step->expected_action > 0) {
-    is_right = (transition != NULL) && (transition->action == step->expected_action) && (transition->next_state == step->expected_state);
+    is_right = transition != NULL && transition->action == step->expected_action && transition->next_state == step->expected_state;
   }
   return failures + unit_test_report(FIND, is_right, step->name);
 }

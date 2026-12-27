@@ -1,3 +1,7 @@
+/**
+ * @file random_numbers.h
+ * @brief Picks random numbers for the tests.
+ */
 #ifndef RANDOM_NUMBERS_H
 #define RANDOM_NUMBERS_H
 

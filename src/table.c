@@ -6,6 +6,7 @@
 
 #include <stdint.h>
 #include <string.h>
+#include "block.h"
 #include "table.h"
 
 /** {@inheritdoc} */
@@ -23,6 +24,11 @@ int state_machine_table_is_usable(const struct state_machine *machine) {
 /** {@inheritdoc} */
 size_t state_machine_table_count_entries(const struct state_machine *machine) {
   return (size_t)machine->state_count * (size_t)machine->event_count;
+}
+
+/** {@inheritdoc} */
+size_t state_machine_table_size(const struct state_machine *machine) {
+  return state_machine_table_count_entries(machine) * sizeof(struct state_machine_transition);
 }
 
 /** {@inheritdoc} */
@@ -87,4 +93,33 @@ struct state_machine_finding state_machine_table_find_problem(const struct state
     }
   }
   return finding;
+}
+
+/**
+ * Give the size of the list of ends.
+ *
+ * @param const struct state_machine *machine
+ *   The machine.
+ *
+ * @return size_t
+ *   The size in bytes; 0 when the program has left the list out.
+ */
+static size_t end_list_size(const struct state_machine *machine) {
+  if (machine->end_count < 1) {
+    return 0;
+  }
+  return (size_t)machine->end_count * sizeof(*machine->end_states);
+}
+
+/** {@inheritdoc} */
+int state_machine_shares_memory(const struct state_machine *machine, const void *block, size_t size) {
+  if (state_machine_blocks_overlap(block, size, machine, sizeof(*machine))) {
+    return 1;
+  }
+  size_t end_size = end_list_size(machine);
+  if (state_machine_blocks_overlap(block, size, machine->end_states, end_size)) {
+    return 1;
+  }
+  size_t table_size = state_machine_table_size(machine);
+  return state_machine_blocks_overlap(block, size, machine->table, table_size);
 }

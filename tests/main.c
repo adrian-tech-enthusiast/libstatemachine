@@ -1,3 +1,8 @@
+/**
+ * @file main.c
+ * @brief Runs every group of tests.
+ */
+
 #include <stdio.h>
 #include <stdlib.h>
 #include "change_unit_tests.h"

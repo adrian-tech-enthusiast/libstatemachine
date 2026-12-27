@@ -5,6 +5,7 @@
 
 #include <stdint.h>
 #include <string.h>
+#include "block.h"
 #include "table.h"
 
 /**
@@ -21,6 +22,12 @@ struct entry_change {
 
   /**
    * The number of the change among those of the entry, from 0.
+   *
+   * - An entry that accepts: 0 makes it missing. The next last_action - 1 numbers give it
+   *   each other action, and the last state_count - 1 each other next state, both from
+   *   the smallest one up.
+   * - An event that is refused on purpose: the number n gives it the action n + 1, up to
+   *   last_action, and the state stays the same.
    *
    * @var size_t number.
    */
@@ -165,36 +172,61 @@ static struct state_machine_transition create_changed_entry(const struct state_m
  *
  * @param const struct state_machine *machine
  *   A machine that is usable.
- * @param const struct state_machine_transition *room
+ * @param const struct state_machine_room *room
  *   The room, or NULL.
- * @param size_t room_count
- *   The number of entries that fit.
  *
  * @return int
- *   1 when it can; otherwise 0, also when it is the table itself.
+ *   1 when it can; otherwise 0, also when it shares memory with the machine, its
+ *   table or its ends.
  */
-static int room_can_take_table(const struct state_machine *machine, const struct state_machine_transition *room, size_t room_count) {
-  if (room == NULL || room == machine->table) {
+static int room_can_take_table(const struct state_machine *machine, const struct state_machine_room *room) {
+  if (room == NULL || room->entries == NULL) {
     return 0;
   }
-  return room_count >= state_machine_table_count_entries(machine);
+  if (room->entry_count < state_machine_table_count_entries(machine)) {
+    return 0;
+  }
+  size_t table_size = state_machine_table_size(machine);
+  return !state_machine_shares_memory(machine, room->entries, table_size);
+}
+
+/**
+ * Tell whether a change can be written without destroying the machine, its table, its
+ * ends or the copy.
+ *
+ * @param const struct state_machine *machine
+ *   A machine that is usable.
+ * @param const struct state_machine_room *room
+ *   The room, which can take the table.
+ * @param const struct state_machine_change *change
+ *   The change, or NULL.
+ *
+ * @return int
+ *   1 when it can; otherwise 0.
+ */
+static int change_can_be_written(const struct state_machine *machine, const struct state_machine_room *room, const struct state_machine_change *change) {
+  if (change == NULL || state_machine_shares_memory(machine, change, sizeof(*change))) {
+    return 0;
+  }
+  size_t table_size = state_machine_table_size(machine);
+  return !state_machine_blocks_overlap(change, sizeof(*change), room->entries, table_size);
 }
 
 /** {@inheritdoc} */
-int state_machine_make_change(const struct state_machine *machine, size_t number, struct state_machine_transition *room, size_t room_count, struct state_machine_change *change) {
+int state_machine_make_change(const struct state_machine *machine, size_t number, const struct state_machine_room *room, struct state_machine_change *change) {
   size_t change_count = state_machine_count_changes(machine);
-  if (number >= change_count || change == NULL || !room_can_take_table(machine, room, room_count)) {
+  if (number >= change_count || !room_can_take_table(machine, room) || !change_can_be_written(machine, room, change)) {
     return 1;
   }
   struct entry_change entry_change = find_entry_change(machine, number);
   struct state_machine_place place = state_machine_table_find_place(machine, entry_change.entry);
   struct state_machine_transition changed = create_changed_entry(machine, &entry_change);
 
-  size_t entry_count = state_machine_table_count_entries(machine);
-  memcpy(room, machine->table, entry_count * sizeof(struct state_machine_transition));
-  room[entry_change.entry] = changed;
+  size_t table_size = state_machine_table_size(machine);
+  memcpy(room->entries, machine->table, table_size);
+  room->entries[entry_change.entry] = changed;
   change->machine = *machine;
-  change->machine.table = room;
+  change->machine.table = room->entries;
   change->state = place.state;
   change->event = place.event;
   change->transition = changed;

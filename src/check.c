@@ -13,28 +13,45 @@
 #define NO_STATE (-1)
 
 /**
- * Tell whether there is an end, and each one is a state of the table.
+ * Tell whether a machine has an end, and each one is a state of the table.
  *
  * @param const struct state_machine *machine
- *   The machine.
- * @param const int *end_states
- *   The ends, or NULL.
- * @param int end_count
- *   Their number.
+ *   A machine that is usable.
  *
  * @return int
  *   1 when they are right; otherwise 0.
  */
-static int has_right_ends(const struct state_machine *machine, const int *end_states, int end_count) {
-  if (end_states == NULL || end_count < 1) {
+static int has_right_ends(const struct state_machine *machine) {
+  if (machine->end_states == NULL || machine->end_count < 1) {
     return 0;
   }
-  for (int i = 0; i < end_count; i++) {
-    if (!state_machine_table_has_state(machine, end_states[i])) {
+  for (int i = 0; i < machine->end_count; i++) {
+    if (!state_machine_table_has_state(machine, machine->end_states[i])) {
       return 0;
     }
   }
   return 1;
+}
+
+/**
+ * Tell whether there is a mark for each state, outside of the machine and its table.
+ *
+ * @param const struct state_machine *machine
+ *   A machine that is usable.
+ * @param const unsigned char *marks
+ *   The marks, or NULL.
+ * @param size_t mark_count
+ *   Their number.
+ *
+ * @return int
+ *   1 when there is; otherwise 0.
+ */
+static int has_marks_for_states(const struct state_machine *machine, const unsigned char *marks, size_t mark_count) {
+  size_t state_count = (size_t)machine->state_count;
+  if (marks == NULL || mark_count < state_count) {
+    return 0;
+  }
+  return !state_machine_shares_memory(machine, marks, state_count);
 }
 
 /**
@@ -173,23 +190,20 @@ static int find_state_never_reached(const struct state_machine *machine, unsigne
  * Find a state from which no events lead to an end.
  *
  * @param const struct state_machine *machine
- *   The machine, whose entries are right.
- * @param const int *end_states
- *   The ends, which are right.
- * @param int end_count
- *   Their number.
+ *   The machine, whose entries and ends are right.
  * @param unsigned char *marks
  *   Room for a byte for each state.
  *
  * @return int
  *   The first one, or NO_STATE when each leads to an end.
  */
-static int find_state_without_end(const struct state_machine *machine, const int *end_states, int end_count, unsigned char *marks) {
+static int find_state_without_end(const struct state_machine *machine, unsigned char *marks) {
   memset(marks, 0, (size_t)machine->state_count);
-  for (int i = 0; i < end_count; i++) {
-    marks[end_states[i]] = 1;
+  for (int i = 0; i < machine->end_count; i++) {
+    int end_state = machine->end_states[i];
+    marks[end_state] = 1;
   }
-  int new_count = end_count;
+  int new_count = machine->end_count;
   while (new_count > 0) {
     new_count = mark_one_step_backwards(machine, marks);
   }
@@ -200,11 +214,7 @@ static int find_state_without_end(const struct state_machine *machine, const int
  * Find a state that is wrong by its place in the machine.
  *
  * @param const struct state_machine *machine
- *   The machine, whose entries are right.
- * @param const int *end_states
- *   The ends, which are right.
- * @param int end_count
- *   Their number.
+ *   The machine, whose entries and ends are right.
  * @param unsigned char *marks
  *   Room for a byte for each state.
  *
@@ -212,14 +222,14 @@ static int find_state_without_end(const struct state_machine *machine, const int
  *   The first state that is never reached, or else the first one without a way to an
  *   end, or STATE_MACHINE_NO_PROBLEM.
  */
-static struct state_machine_finding find_state_problem(const struct state_machine *machine, const int *end_states, int end_count, unsigned char *marks) {
+static struct state_machine_finding find_state_problem(const struct state_machine *machine, unsigned char *marks) {
   struct state_machine_finding finding = {.problem = STATE_MACHINE_NO_PROBLEM, .state = NO_STATE, .event = -1};
   finding.state = find_state_never_reached(machine, marks);
   if (finding.state != NO_STATE) {
     finding.problem = STATE_MACHINE_NEVER_REACHED;
     return finding;
   }
-  finding.state = find_state_without_end(machine, end_states, end_count, marks);
+  finding.state = find_state_without_end(machine, marks);
   if (finding.state != NO_STATE) {
     finding.problem = STATE_MACHINE_NO_WAY_TO_AN_END;
   }
@@ -227,17 +237,17 @@ static struct state_machine_finding find_state_problem(const struct state_machin
 }
 
 /** {@inheritdoc} */
-struct state_machine_finding state_machine_check(const struct state_machine *machine, const int *end_states, int end_count, unsigned char *room, size_t room_size) {
+struct state_machine_finding state_machine_check(const struct state_machine *machine, unsigned char *marks, size_t mark_count) {
   struct state_machine_finding finding = {.problem = STATE_MACHINE_NOT_CHECKED, .state = NO_STATE, .event = -1};
-  if (!state_machine_table_is_usable(machine) || !has_right_ends(machine, end_states, end_count)) {
+  if (!state_machine_table_is_usable(machine) || !has_right_ends(machine)) {
     return finding;
   }
-  if (room == NULL || room_size < (size_t)machine->state_count) {
+  if (!has_marks_for_states(machine, marks, mark_count)) {
     return finding;
   }
   finding = state_machine_table_find_problem(machine);
   if (finding.problem != STATE_MACHINE_NO_PROBLEM) {
     return finding;
   }
-  return find_state_problem(machine, end_states, end_count, room);
+  return find_state_problem(machine, marks);
 }

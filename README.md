@@ -208,16 +208,20 @@ static const struct state_machine_transition transitions[TICKET_STATE_COUNT][ON_
   },
 };
 
+static const int end_states[] = {TICKET_USED, TICKET_EXPIRED};
+
 static const struct state_machine ticket_machine = {
   .table = &transitions,
   .state_count = TICKET_STATE_COUNT,
   .event_count = ON_COUNT,
-  .last_action = ACTION_PUT_AWAY
+  .last_action = ACTION_PUT_AWAY,
+  .end_states = end_states,
+  .end_count = 2
 };
 
 // Your own checks: what a user sees after some events. They take the machine as an argument, so
 // that they can run with a changed one.
-static int pass_checks(const struct state_machine *machine) {
+static int passes_checks(const struct state_machine *machine) {
   const int events[2][3] = {{ON_SCAN, ON_SCAN, ON_MIDNIGHT}, {ON_MIDNIGHT, ON_SCAN, ON_MIDNIGHT}};
   const int first_actions[2] = {ACTION_OPEN_GATE, ACTION_PUT_AWAY};
   for (int i = 0; i < 2; i++) {
@@ -258,41 +262,55 @@ static int is_harmless(const struct state_machine_change *change) {
   return 0;
 }
 
-int main(void) {
-  // Is the table right by itself?
-  const int end_states[] = {TICKET_USED, TICKET_EXPIRED};
+// Is the table right by itself?
+static int is_table_right(void) {
   unsigned char marks[TICKET_STATE_COUNT];
-  struct state_machine_finding finding = state_machine_check(&ticket_machine, end_states, 2, marks, sizeof(marks));
-  if (finding.problem != STATE_MACHINE_NO_PROBLEM) {
-    printf("Problem %d at state %d, event %d.\n", (int)finding.problem, finding.state, finding.event);
+  struct state_machine_finding finding = state_machine_check(&ticket_machine, marks, sizeof(marks));
+  if (finding.problem == STATE_MACHINE_NO_PROBLEM) {
+    return 1;
+  }
+  printf("Problem %d at state %d, event %d.\n", (int)finding.problem, finding.state, finding.event);
+  return 0;
+}
+
+// Make one entry wrong. The checks have to notice it, unless it makes no difference.
+static int is_change_right(size_t number) {
+  struct state_machine_transition entries[TICKET_STATE_COUNT * ON_COUNT];
+  const struct state_machine_room room = {entries, TICKET_STATE_COUNT * ON_COUNT};
+  struct state_machine_change change;
+  if (state_machine_make_change(&ticket_machine, number, &room, &change) != 0) {
+    printf("Change %zu can't be made.\n", number);
+    return 0;
+  }
+  int is_unnoticed = passes_checks(&change.machine);
+  if (is_unnoticed == is_harmless(&change)) {
+    return 1;
+  }
+  const char *what = is_unnoticed ? "isn't noticed" : "is in the list, but it is noticed";
+  printf("State %d, event %d, changed to ", change.state, change.event);
+  printf("action %d and state %d: ", change.transition.action, change.transition.next_state);
+  printf("it %s.\n", what);
+  return 0;
+}
+
+int main(void) {
+  if (!is_table_right() || !passes_checks(&ticket_machine)) {
+    printf("The table is wrong, or the checks fail with the right one.\n");
     return EXIT_FAILURE;
   }
 
-  // Do the checks notice each wrong entry, but for those that make no difference?
+  // 0 changes: the machine was refused. The loop below would test nothing then, and pass.
   size_t change_count = state_machine_count_changes(&ticket_machine);
-  if (pass_checks(&ticket_machine) == 0 || change_count == 0) {
-    printf("The checks fail with the right table, or it has no changes.\n");
+  if (change_count == 0) {
+    printf("The machine has no changes.\n");
     return EXIT_FAILURE;
   }
-  int failures = 0;
+  int wrong_count = 0;
   for (size_t i = 0; i < change_count; i++) {
-    struct state_machine_transition room[TICKET_STATE_COUNT * ON_COUNT];
-    struct state_machine_change change;
-    if (state_machine_make_change(&ticket_machine, i, room, TICKET_STATE_COUNT * ON_COUNT, &change) != 0) {
-      printf("Change %zu can't be made.\n", i);
-      failures++;
-      continue;
-    }
-    int is_unnoticed = pass_checks(&change.machine);
-    if (is_unnoticed != is_harmless(&change)) {
-      const char *what = is_unnoticed ? "isn't noticed" : "is in the list, but it is noticed";
-      printf("State %d, event %d, changed to action %d and state %d: it %s.\n", change.state, change.event,
-             change.transition.action, change.transition.next_state, what);
-      failures++;
-    }
+    wrong_count += is_change_right(i) ? 0 : 1;
   }
-  printf("%zu changes, %d of them wrong.\n", change_count, failures);
-  return failures == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
+  printf("%zu changes, %d of them wrong.\n", change_count, wrong_count);
+  return (wrong_count == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }
 ```
 
@@ -305,8 +323,11 @@ It prints:
 - **A change that nobody can notice** isn't a gap in the tests. Here, two states refuse the same
   events, so it makes no difference which of them comes next. The list names each one with its reason.
 - **The list stays true:** a change that is in it and is noticed fails too.
-- **The ends** are the states in which a run may stop. A machine that runs for ever, such as a traffic
-  light, names state 0. The check then says whether it can always get back to its start.
+- **The ends** are the states in which a run may stop, and the machine names them in `end_states`. One
+  that runs for ever, such as a traffic light, names state 0. The check then says whether it can
+  always get back to its start.
+- **Give the check and the changes memory of their own.** Marks or a room that share memory with the
+  machine, its table or its ends are refused: the call would destroy what it reads.
 - **It takes a moment for a large table:** all changes of a table with 1,000 entries copy it many
   thousand times.
 
@@ -326,7 +347,8 @@ Each function is described in [`include/state_machine.h`](include/state_machine.
 | Name | What it is |
 |---|---|
 | `struct state_machine_transition` | an entry of the table: an action, and the next state |
-| `struct state_machine` | the address of a table, and the numbers of its states, events and actions |
+| `struct state_machine` | the address of a table, the numbers of its states, events and actions, and its ends |
+| `struct state_machine_room` | the memory for a copy of a table |
 | `state_machine_step()` | goes to the next state, and gives the action |
 | `state_machine_find()` | gives the entry for a state and an event, or `NULL` when it is refused |
 | `state_machine_check()` | finds the first problem of a table |

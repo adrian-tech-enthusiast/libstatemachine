@@ -1,3 +1,8 @@
+/**
+ * @file random_numbers.c
+ * @brief Picks random numbers for the tests.
+ */
+
 #include "random_numbers.h"
 
 /** {@inheritdoc} */
