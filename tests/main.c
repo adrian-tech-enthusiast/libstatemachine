@@ -5,6 +5,7 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include "block_unit_tests.h"
 #include "change_unit_tests.h"
 #include "check_unit_tests.h"
 #include "random_table_unit_tests.h"
@@ -22,6 +23,7 @@ int main(void) {
   int failures = run_step_unit_tests();
   failures += run_random_unit_tests();
   failures += run_table_unit_tests();
+  failures += run_block_unit_tests();
   failures += run_check_unit_tests();
   failures += run_change_unit_tests();
   failures += run_random_table_unit_tests();
