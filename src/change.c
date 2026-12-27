@@ -222,11 +222,13 @@ int state_machine_make_change(const struct state_machine *machine, size_t number
   struct state_machine_place place = state_machine_table_find_place(machine, entry_change.entry);
   struct state_machine_transition changed = create_changed_entry(machine, &entry_change);
 
+  // The room can stand inside its own entries, and is written over then.
+  struct state_machine_transition *entries = room->entries;
   size_t table_size = state_machine_table_size(machine);
-  memcpy(room->entries, machine->table, table_size);
-  room->entries[entry_change.entry] = changed;
+  memcpy(entries, machine->table, table_size);
+  entries[entry_change.entry] = changed;
   change->machine = *machine;
-  change->machine.table = room->entries;
+  change->machine.table = entries;
   change->state = place.state;
   change->event = place.event;
   change->transition = changed;

@@ -136,7 +136,7 @@ static int check_step(const struct state_machine *machine, const struct step_cas
   int failures = unit_test_report(STEP, action == step->expected_action && state == step->expected_state, step->name);
 
   const struct state_machine_transition *transition = state_machine_find(machine, step->state, step->event);
-  int is_right = (transition == NULL);
+  int is_right = transition == NULL;
   if (step->expected_action > 0) {
     is_right = transition != NULL && transition->action == step->expected_action && transition->next_state == step->expected_state;
   }
@@ -144,34 +144,45 @@ static int check_step(const struct state_machine *machine, const struct step_cas
 }
 
 /**
- * Check every entry of the door, and every number around its table.
+ * Check several steps of one machine.
+ *
+ * @param const struct state_machine *machine
+ *   The machine.
+ * @param const struct step_case *steps
+ *   The steps.
+ * @param size_t step_count
+ *   Their number.
  *
  * @return int
  *   The number of checks that failed.
  */
-static int check_door(void) {
-  const struct step_case steps[] = {
-    {"the first entry", DOOR_CLOSED, DOOR_PUSH, DOOR_SWING, DOOR_OPEN},
-    {"the last entry of a row", DOOR_CLOSED, DOOR_TURN_KEY, DOOR_CLICK, DOOR_LOCKED},
-    {"the first entry of the second row", DOOR_OPEN, DOOR_PUSH, DOOR_SWING, DOOR_CLOSED},
-    {"an event that is refused on purpose", DOOR_OPEN, DOOR_TURN_KEY, STATE_MACHINE_REFUSED, DOOR_OPEN},
-    {"an entry that nobody wrote", DOOR_LOCKED, DOOR_PUSH, STATE_MACHINE_REFUSED, DOOR_LOCKED},
-    {"the last entry", DOOR_LOCKED, DOOR_TURN_KEY, DOOR_CLICK, DOOR_CLOSED},
-    {"the state below the first one", -1, DOOR_PUSH, STATE_MACHINE_REFUSED, -1},
-    {"the state above the last one", DOOR_STATE_COUNT, DOOR_PUSH, STATE_MACHINE_REFUSED, DOOR_STATE_COUNT},
-    {"the smallest state", INT_MIN, DOOR_PUSH, STATE_MACHINE_REFUSED, INT_MIN},
-    {"the largest state", INT_MAX, DOOR_PUSH, STATE_MACHINE_REFUSED, INT_MAX},
-    {"the event below the first one", DOOR_OPEN, -1, STATE_MACHINE_REFUSED, DOOR_OPEN},
-    {"the event above the last one", DOOR_CLOSED, DOOR_EVENT_COUNT, STATE_MACHINE_REFUSED, DOOR_CLOSED},
-    {"the smallest event", DOOR_CLOSED, INT_MIN, STATE_MACHINE_REFUSED, DOOR_CLOSED},
-    {"the largest event", DOOR_CLOSED, INT_MAX, STATE_MACHINE_REFUSED, DOOR_CLOSED},
-  };
+static int check_steps(const struct state_machine *machine, const struct step_case *steps, size_t step_count) {
   int failures = 0;
-  for (size_t i = 0; i < (sizeof(steps) / sizeof(steps[0])); i++) {
-    failures += check_step(&door, &steps[i]);
+  for (size_t i = 0; i < step_count; i++) {
+    failures += check_step(machine, &steps[i]);
   }
   return failures;
 }
+
+/**
+ * Every entry of the door, and every number around its table.
+ */
+static const struct step_case door_steps[] = {
+  {"the first entry", DOOR_CLOSED, DOOR_PUSH, DOOR_SWING, DOOR_OPEN},
+  {"the last entry of a row", DOOR_CLOSED, DOOR_TURN_KEY, DOOR_CLICK, DOOR_LOCKED},
+  {"the first entry of the second row", DOOR_OPEN, DOOR_PUSH, DOOR_SWING, DOOR_CLOSED},
+  {"an event that is refused on purpose", DOOR_OPEN, DOOR_TURN_KEY, STATE_MACHINE_REFUSED, DOOR_OPEN},
+  {"an entry that nobody wrote", DOOR_LOCKED, DOOR_PUSH, STATE_MACHINE_REFUSED, DOOR_LOCKED},
+  {"the last entry", DOOR_LOCKED, DOOR_TURN_KEY, DOOR_CLICK, DOOR_CLOSED},
+  {"the state below the first one", -1, DOOR_PUSH, STATE_MACHINE_REFUSED, -1},
+  {"the state above the last one", DOOR_STATE_COUNT, DOOR_PUSH, STATE_MACHINE_REFUSED, DOOR_STATE_COUNT},
+  {"the smallest state", INT_MIN, DOOR_PUSH, STATE_MACHINE_REFUSED, INT_MIN},
+  {"the largest state", INT_MAX, DOOR_PUSH, STATE_MACHINE_REFUSED, INT_MAX},
+  {"the event below the first one", DOOR_OPEN, -1, STATE_MACHINE_REFUSED, DOOR_OPEN},
+  {"the event above the last one", DOOR_CLOSED, DOOR_EVENT_COUNT, STATE_MACHINE_REFUSED, DOOR_CLOSED},
+  {"the smallest event", DOOR_CLOSED, INT_MIN, STATE_MACHINE_REFUSED, DOOR_CLOSED},
+  {"the largest event", DOOR_CLOSED, INT_MAX, STATE_MACHINE_REFUSED, DOOR_CLOSED},
+};
 
 /**
  * Check a machine that is missing, whole or in part.
@@ -180,51 +191,83 @@ static int check_door(void) {
  *   The number of checks that failed.
  */
 static int check_missing_parts(void) {
-  const struct step_case step = {"no machine", DOOR_CLOSED, DOOR_PUSH, STATE_MACHINE_REFUSED, DOOR_CLOSED};
-  int failures = check_step(NULL, &step);
+  const struct step_case machine_step = {"no machine", DOOR_CLOSED, DOOR_PUSH, STATE_MACHINE_REFUSED, DOOR_CLOSED};
+  int failures = check_step(NULL, &machine_step);
 
   const struct state_machine without_table = {.table = NULL, .state_count = DOOR_STATE_COUNT, .event_count = DOOR_EVENT_COUNT};
   const struct step_case table_step = {"no table", DOOR_CLOSED, DOOR_PUSH, STATE_MACHINE_REFUSED, DOOR_CLOSED};
   failures += check_step(&without_table, &table_step);
 
   int action = state_machine_step(&door, NULL, DOOR_PUSH);
-  return failures + unit_test_report(STEP, (action == STATE_MACHINE_REFUSED), "no state");
+  return failures + unit_test_report(STEP, action == STATE_MACHINE_REFUSED, "no state");
 }
 
 /**
- * Check a small table that lies inside a larger one, whose other entries all accept.
- * An answer from outside would be seen.
+ * Three entries that all accept. The small tables below are the one in the middle, so an
+ * answer from outside of them would be seen.
+ */
+static const struct state_machine_transition accepting_entries[3][1] = {{{7, 0}}, {{5, 0}}, {{7, 0}}};
+
+/**
+ * The entry in the middle, and every number around it.
+ */
+static const struct step_case small_steps[] = {
+  {"a table with one entry", 0, 0, 5, 0},
+  {"the state below a table with one entry", -1, 0, STATE_MACHINE_REFUSED, -1},
+  {"the state above a table with one entry", 1, 0, STATE_MACHINE_REFUSED, 1},
+  {"the event below a table with one entry", 0, -1, STATE_MACHINE_REFUSED, 0},
+  {"the event above a table with one entry", 0, 1, STATE_MACHINE_REFUSED, 0},
+};
+
+/**
+ * Check a table with one entry.
  *
  * @return int
  *   The number of checks that failed.
  */
-static int check_small_tables(void) {
-  struct state_machine_transition room[3][1] = {{{7, 0}}, {{5, 0}}, {{7, 0}}};
-  struct state_machine small = {.table = &room[1], .state_count = 1, .event_count = 1};
-  const struct step_case steps[] = {
-    {"a table with one entry", 0, 0, 5, 0},
-    {"the state below a table with one entry", -1, 0, STATE_MACHINE_REFUSED, -1},
-    {"the state above a table with one entry", 1, 0, STATE_MACHINE_REFUSED, 1},
-    {"the event below a table with one entry", 0, -1, STATE_MACHINE_REFUSED, 0},
-    {"the event above a table with one entry", 0, 1, STATE_MACHINE_REFUSED, 0},
-  };
-  int failures = 0;
-  for (size_t i = 0; i < (sizeof(steps) / sizeof(steps[0])); i++) {
-    failures += check_step(&small, &steps[i]);
-  }
-
-  small.state_count = 0;
-  const struct step_case stateless_step = {"a table without a state", 0, 0, STATE_MACHINE_REFUSED, 0};
-  failures += check_step(&small, &stateless_step);
-  small.state_count = 1;
-  small.event_count = 0;
-  const struct step_case eventless_step = {"a table without an event", 0, 0, STATE_MACHINE_REFUSED, 0};
-  failures += check_step(&small, &eventless_step);
-  small.state_count = -1;
-  small.event_count = -1;
-  const struct step_case negative_step = {"a table with a negative size", 0, 0, STATE_MACHINE_REFUSED, 0};
-  return failures + check_step(&small, &negative_step);
+static int check_small_table(void) {
+  const struct state_machine small = {.table = &accepting_entries[1], .state_count = 1, .event_count = 1};
+  return check_steps(&small, small_steps, sizeof(small_steps) / sizeof(small_steps[0]));
 }
+
+/**
+ * Check a table without an entry.
+ *
+ * @return int
+ *   The number of checks that failed.
+ */
+static int check_empty_tables(void) {
+  struct state_machine empty = {.table = &accepting_entries[1], .state_count = 0, .event_count = 1};
+  const struct step_case stateless_step = {"a table without a state", 0, 0, STATE_MACHINE_REFUSED, 0};
+  int failures = check_step(&empty, &stateless_step);
+  empty.state_count = 1;
+  empty.event_count = 0;
+  const struct step_case eventless_step = {"a table without an event", 0, 0, STATE_MACHINE_REFUSED, 0};
+  failures += check_step(&empty, &eventless_step);
+  empty.state_count = -1;
+  empty.event_count = -1;
+  const struct step_case negative_step = {"a table with a negative size", 0, 0, STATE_MACHINE_REFUSED, 0};
+  return failures + check_step(&empty, &negative_step);
+}
+
+/**
+ * The numbers that an entry can hold.
+ */
+static const struct state_machine_transition number_entries[1][6] = {{{-7, 0}, {INT_MIN, 0}, {1, 0}, {INT_MAX, 0}, {2, 1}, {2, INT_MIN}}};
+
+/**
+ * A step for each of them.
+ */
+static const struct step_case number_steps[] = {
+  {"an action of -7", 0, 0, STATE_MACHINE_REFUSED, 0},
+  {"the smallest action", 0, 1, STATE_MACHINE_REFUSED, 0},
+  {"the action 1", 0, 2, 1, 0},
+  {"the largest action", 0, 3, INT_MAX, 0},
+  {"a next state above the table", 0, 4, 2, 1},
+  {"a next state below the table", 0, 5, 2, INT_MIN},
+  {"an event after a next state above the table", 1, 2, STATE_MACHINE_REFUSED, 1},
+  {"an event after a next state below the table", INT_MIN, 2, STATE_MACHINE_REFUSED, INT_MIN},
+};
 
 /**
  * Check the numbers that an entry can hold.
@@ -232,31 +275,17 @@ static int check_small_tables(void) {
  * @return int
  *   The number of checks that failed.
  */
-static int check_entries(void) {
-  const struct state_machine_transition transitions[1][6] = {{{-7, 0}, {INT_MIN, 0}, {1, 0}, {INT_MAX, 0}, {2, 1}, {2, INT_MIN}}};
-  const struct state_machine machine = {.table = &transitions, .state_count = 1, .event_count = 6};
-  const struct step_case steps[] = {
-    {"an action of -7", 0, 0, STATE_MACHINE_REFUSED, 0},
-    {"the smallest action", 0, 1, STATE_MACHINE_REFUSED, 0},
-    {"the action 1", 0, 2, 1, 0},
-    {"the largest action", 0, 3, INT_MAX, 0},
-    {"a next state above the table", 0, 4, 2, 1},
-    {"a next state below the table", 0, 5, 2, INT_MIN},
-    {"an event after a next state above the table", 1, 2, STATE_MACHINE_REFUSED, 1},
-    {"an event after a next state below the table", INT_MIN, 2, STATE_MACHINE_REFUSED, INT_MIN},
-  };
-  int failures = 0;
-  for (size_t i = 0; i < (sizeof(steps) / sizeof(steps[0])); i++) {
-    failures += check_step(&machine, &steps[i]);
-  }
-  return failures;
+static int check_numbers(void) {
+  const struct state_machine machine = {.table = &number_entries, .state_count = 1, .event_count = 6};
+  return check_steps(&machine, number_steps, sizeof(number_steps) / sizeof(number_steps[0]));
 }
 
 /** {@inheritdoc} */
 int run_step_unit_tests(void) {
-  int failures = check_door();
+  int failures = check_steps(&door, door_steps, sizeof(door_steps) / sizeof(door_steps[0]));
   failures += check_missing_parts();
-  failures += check_small_tables();
-  failures += check_entries();
+  failures += check_small_table();
+  failures += check_empty_tables();
+  failures += check_numbers();
   return failures;
 }

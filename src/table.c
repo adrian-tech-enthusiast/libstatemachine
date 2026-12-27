@@ -105,7 +105,7 @@ struct state_machine_finding state_machine_table_find_problem(const struct state
  *   The size in bytes; 0 when the program has left the list out.
  */
 static size_t end_list_size(const struct state_machine *machine) {
-  if (machine->end_count < 1) {
+  if (machine->end_states == NULL || machine->end_count < 1) {
     return 0;
   }
   return (size_t)machine->end_count * sizeof(*machine->end_states);
