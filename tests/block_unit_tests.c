@@ -78,8 +78,8 @@ int run_block_unit_tests(void) {
   int failures = 0;
   for (size_t i = 0; i < sizeof(block_cases) / sizeof(block_cases[0]); i++) {
     const struct block_case *test = &block_cases[i];
-    int is_shared = state_machine_blocks_overlap(&bytes[test->first_start], test->first_size, &bytes[test->second_start], test->second_size);
-    failures += unit_test_report("state_machine_blocks_overlap()", is_shared == test->expected, test->name);
+    int is_shared = state_machine_internal_blocks_overlap(&bytes[test->first_start], test->first_size, &bytes[test->second_start], test->second_size);
+    failures += unit_test_report("state_machine_internal_blocks_overlap()", is_shared == test->expected, test->name);
   }
   return failures;
 }

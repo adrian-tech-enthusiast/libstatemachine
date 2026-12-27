@@ -29,7 +29,7 @@ static int block_holds_address(const void *block, size_t size, const void *addre
 }
 
 /** {@inheritdoc} */
-int state_machine_blocks_overlap(const void *first, size_t first_size, const void *second, size_t second_size) {
+int state_machine_internal_blocks_overlap(const void *first, size_t first_size, const void *second, size_t second_size) {
   if (first_size == 0 || second_size == 0) {
     return 0;
   }

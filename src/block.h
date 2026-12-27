@@ -23,6 +23,6 @@
  * @return int
  *   1 when they do; otherwise 0.
  */
-int state_machine_blocks_overlap(const void *first, size_t first_size, const void *second, size_t second_size);
+int state_machine_internal_blocks_overlap(const void *first, size_t first_size, const void *second, size_t second_size);
 
 #endif // BLOCK_H

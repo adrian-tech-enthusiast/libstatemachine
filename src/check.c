@@ -25,7 +25,7 @@ static int has_right_ends(const struct state_machine *machine) {
     return 0;
   }
   for (int i = 0; i < machine->end_count; i++) {
-    if (!state_machine_table_has_state(machine, machine->end_states[i])) {
+    if (!state_machine_internal_table_has_state(machine, machine->end_states[i])) {
       return 0;
     }
   }
@@ -50,7 +50,7 @@ static int has_marks_for_states(const struct state_machine *machine, const unsig
   if (marks == NULL || mark_count < state_count) {
     return 0;
   }
-  return !state_machine_shares_memory(machine, marks, state_count);
+  return !state_machine_internal_shares_memory(machine, marks, state_count);
 }
 
 /**
@@ -252,13 +252,13 @@ static struct state_machine_finding find_state_problem(const struct state_machin
 /** {@inheritdoc} */
 struct state_machine_finding state_machine_check(const struct state_machine *machine, unsigned char *marks, size_t mark_count) {
   struct state_machine_finding finding = {.problem = STATE_MACHINE_NOT_CHECKED, .state = NO_STATE, .event = -1};
-  if (!state_machine_table_is_usable(machine) || !has_right_ends(machine)) {
+  if (!state_machine_internal_table_is_usable(machine) || !has_right_ends(machine)) {
     return finding;
   }
   if (!has_marks_for_states(machine, marks, mark_count)) {
     return finding;
   }
-  finding = state_machine_table_find_problem(machine);
+  finding = state_machine_internal_table_find_problem(machine);
   if (finding.problem != STATE_MACHINE_NO_PROBLEM) {
     return finding;
   }
