@@ -1,6 +1,12 @@
+/**
+ * @file check_unit_tests.c
+ * @brief The tests of the check, with a table for each problem, and with wrong arguments.
+ */
+
 #include <limits.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <string.h>
 #include <test.h>
 #include "../include/state_machine.h"
 #include "check_unit_tests.h"
@@ -88,7 +94,7 @@ struct check_case {
  *   1 when they are the same; otherwise 0.
  */
 static int is_same_finding(struct state_machine_finding finding, struct state_machine_finding expected) {
-  return (finding.problem == expected.problem) && (finding.state == expected.state) && (finding.event == expected.event);
+  return finding.problem == expected.problem && finding.state == expected.state && finding.event == expected.event;
 }
 
 /**
@@ -122,10 +128,17 @@ static int check_problems(void) {
   };
   int failures = 0;
   for (size_t i = 0; i < (sizeof(cases) / sizeof(cases[0])); i++) {
-    const struct state_machine machine = {.table = &cases[i].transitions, .state_count = STATE_COUNT, .event_count = EVENT_COUNT, .last_action = LAST_ACTION};
-    unsigned char room[STATE_COUNT + 1] = {UNTOUCHED, UNTOUCHED, UNTOUCHED, UNTOUCHED};
-    struct state_machine_finding finding = state_machine_check(&machine, cases[i].end_states, cases[i].end_count, room, STATE_COUNT);
-    int is_right = is_same_finding(finding, cases[i].expected) && (room[STATE_COUNT] == UNTOUCHED);
+    const struct state_machine machine = {
+      .table = &cases[i].transitions,
+      .state_count = STATE_COUNT,
+      .event_count = EVENT_COUNT,
+      .last_action = LAST_ACTION,
+      .end_states = cases[i].end_states,
+      .end_count = cases[i].end_count,
+    };
+    unsigned char marks[STATE_COUNT + 1] = {UNTOUCHED, UNTOUCHED, UNTOUCHED, UNTOUCHED};
+    struct state_machine_finding finding = state_machine_check(&machine, marks, STATE_COUNT);
+    int is_right = is_same_finding(finding, cases[i].expected) && marks[STATE_COUNT] == UNTOUCHED;
     failures += unit_test_report(SUBJECT, is_right, cases[i].name);
   }
   return failures;
@@ -141,11 +154,11 @@ static int check_problems(void) {
 static int check_long_ways(void) {
   // 0 leads to 5, 5 to 4, and so on down to 1.
   const struct state_machine_transition falling[6][1] = {{{1, 5}}, {REFUSED}, {{1, 1}}, {{1, 2}}, {{1, 3}}, {{1, 4}}};
-  struct state_machine machine = {.table = &falling, .state_count = 6, .event_count = 1, .last_action = 1};
-  const struct state_machine_finding nothing = {STATE_MACHINE_NO_PROBLEM, -1, -1};
-  unsigned char room[6];
   int end_state = 1;
-  struct state_machine_finding finding = state_machine_check(&machine, &end_state, 1, room, sizeof(room));
+  struct state_machine machine = {.table = &falling, .state_count = 6, .event_count = 1, .last_action = 1, .end_states = &end_state, .end_count = 1};
+  const struct state_machine_finding nothing = {STATE_MACHINE_NO_PROBLEM, -1, -1};
+  unsigned char marks[6];
+  struct state_machine_finding finding = state_machine_check(&machine, marks, sizeof(marks));
   int is_right = is_same_finding(finding, nothing);
   int failures = unit_test_report(SUBJECT, is_right, "a long way against the order of the table");
 
@@ -153,7 +166,7 @@ static int check_long_ways(void) {
   const struct state_machine_transition rising[6][1] = {{{1, 1}}, {{1, 2}}, {{1, 3}}, {{1, 4}}, {{1, 5}}, {REFUSED}};
   machine.table = &rising;
   end_state = 5;
-  finding = state_machine_check(&machine, &end_state, 1, room, sizeof(room));
+  finding = state_machine_check(&machine, marks, sizeof(marks));
   is_right = is_same_finding(finding, nothing);
   return failures + unit_test_report(SUBJECT, is_right, "a long way back against the order of the table");
 }
@@ -163,25 +176,130 @@ static int check_long_ways(void) {
  *
  * @param const struct state_machine *machine
  *   The machine.
- * @param const int *end_states
- *   The ends.
- * @param int end_count
- *   Their number.
- * @param size_t room_size
- *   The size of the room.
+ * @param size_t mark_count
+ *   The number of marks.
  * @param const char *name
  *   The name of the check.
  *
  * @return int
  *   0 when the check passed, otherwise 1.
  */
-static int check_refusal(const struct state_machine *machine, const int *end_states, int end_count, size_t room_size, const char *name) {
+static int check_refusal(const struct state_machine *machine, size_t mark_count, const char *name) {
   const struct state_machine_finding refusal = {STATE_MACHINE_NOT_CHECKED, -1, -1};
-  unsigned char room[STATE_COUNT] = {UNTOUCHED, UNTOUCHED, UNTOUCHED};
-  struct state_machine_finding finding = state_machine_check(machine, end_states, end_count, room, room_size);
-  int is_untouched = (room[0] == UNTOUCHED) && (room[1] == UNTOUCHED) && (room[2] == UNTOUCHED);
-  int is_right = is_same_finding(finding, refusal) && (is_untouched != 0);
+  unsigned char marks[STATE_COUNT] = {UNTOUCHED, UNTOUCHED, UNTOUCHED};
+  struct state_machine_finding finding = state_machine_check(machine, marks, mark_count);
+  int is_untouched = marks[0] == UNTOUCHED && marks[1] == UNTOUCHED && marks[2] == UNTOUCHED;
+  int is_right = is_same_finding(finding, refusal) && is_untouched != 0;
   return unit_test_report(SUBJECT, is_right, name);
+}
+
+/**
+ * A right table, for the calls with one wrong argument.
+ */
+static const struct state_machine_transition right_transitions[STATE_COUNT][EVENT_COUNT] = {{{1, 1}, REFUSED}, {{2, 2}, {1, 0}}, {REFUSED, REFUSED}};
+
+/**
+ * A right end, one below the first state, and one above the last.
+ */
+static const int ends[] = {2, -1, STATE_COUNT};
+
+/**
+ * The machine that is right.
+ */
+static const struct state_machine right_machine = {
+  .table = &right_transitions,
+  .state_count = STATE_COUNT,
+  .event_count = EVENT_COUNT,
+  .last_action = LAST_ACTION,
+  .end_states = ends,
+  .end_count = 1,
+};
+
+/**
+ * Check the machines with a wrong table or a wrong number.
+ *
+ * @return int
+ *   The number of checks that failed.
+ */
+static int check_wrong_machines(void) {
+  int failures = check_refusal(NULL, STATE_COUNT, "no machine");
+  struct state_machine wrong = right_machine;
+  wrong.table = NULL;
+  failures += check_refusal(&wrong, STATE_COUNT, "no table");
+  wrong = right_machine;
+  wrong.state_count = 0;
+  failures += check_refusal(&wrong, STATE_COUNT, "no state");
+  wrong = right_machine;
+  wrong.event_count = 0;
+  failures += check_refusal(&wrong, STATE_COUNT, "no event");
+  wrong = right_machine;
+  wrong.last_action = 0;
+  failures += check_refusal(&wrong, STATE_COUNT, "no action");
+  wrong = right_machine;
+  wrong.state_count = INT_MAX;
+  wrong.event_count = INT_MAX;
+  return failures + check_refusal(&wrong, SIZE_MAX, "more bytes than a size_t can hold");
+}
+
+/**
+ * Check the machines with wrong ends.
+ *
+ * @return int
+ *   The number of checks that failed.
+ */
+static int check_wrong_ends(void) {
+  struct state_machine wrong = right_machine;
+  wrong.end_states = NULL;
+  int failures = check_refusal(&wrong, STATE_COUNT, "no list of ends");
+  wrong = right_machine;
+  wrong.end_count = 0;
+  failures += check_refusal(&wrong, STATE_COUNT, "no end");
+  wrong.end_count = -1;
+  failures += check_refusal(&wrong, STATE_COUNT, "-1 ends");
+  wrong.end_count = 2;
+  failures += check_refusal(&wrong, STATE_COUNT, "a wrong end behind a right one");
+  wrong.end_count = 1;
+  wrong.end_states = &ends[1];
+  failures += check_refusal(&wrong, STATE_COUNT, "an end of -1");
+  wrong.end_states = &ends[2];
+  return failures + check_refusal(&wrong, STATE_COUNT, "an end above the last state");
+}
+
+/**
+ * Check marks that would be written into the table or the machine.
+ *
+ * @return int
+ *   The number of checks that failed.
+ */
+static int check_shared_marks(void) {
+  // The table lies in the middle, with 8 bytes of room on each side.
+  struct state_machine_transition room[STATE_COUNT * EVENT_COUNT + 2];
+  memcpy(&room[1], right_transitions, sizeof(right_transitions));
+  struct state_machine machine = right_machine;
+  machine.table = &room[1];
+  unsigned char *bytes = (unsigned char *)room;
+  size_t table_start = sizeof(room[0]);
+  size_t table_end = table_start + sizeof(right_transitions);
+
+  struct state_machine_finding finding = state_machine_check(&machine, &bytes[table_start - STATE_COUNT], STATE_COUNT);
+  int failures = unit_test_report(SUBJECT, finding.problem == STATE_MACHINE_NO_PROBLEM, "marks right before the table");
+  finding = state_machine_check(&machine, &bytes[table_end], STATE_COUNT);
+  failures += unit_test_report(SUBJECT, finding.problem == STATE_MACHINE_NO_PROBLEM, "marks right behind the table");
+  finding = state_machine_check(&machine, &bytes[table_start - STATE_COUNT + 1], STATE_COUNT);
+  failures += unit_test_report(SUBJECT, finding.problem == STATE_MACHINE_NOT_CHECKED, "marks that end in the first byte of the table");
+  finding = state_machine_check(&machine, &bytes[table_end - 1], STATE_COUNT);
+  failures += unit_test_report(SUBJECT, finding.problem == STATE_MACHINE_NOT_CHECKED, "marks that begin in the last byte of the table");
+  int difference = memcmp(&room[1], right_transitions, sizeof(right_transitions));
+  failures += unit_test_report(SUBJECT, difference == 0, "the table is as it was");
+  finding = state_machine_check(&machine, (unsigned char *)&machine, sizeof(machine));
+  failures += unit_test_report(SUBJECT, finding.problem == STATE_MACHINE_NOT_CHECKED, "marks in the machine itself");
+
+  // The marks would destroy the second end before it is read.
+  int two_ends[] = {2, 2};
+  machine.end_states = two_ends;
+  machine.end_count = 2;
+  finding = state_machine_check(&machine, (unsigned char *)&two_ends[1], STATE_COUNT);
+  return failures + unit_test_report(SUBJECT, finding.problem == STATE_MACHINE_NOT_CHECKED, "marks in the list of ends");
 }
 
 /**
@@ -191,35 +309,12 @@ static int check_refusal(const struct state_machine *machine, const int *end_sta
  *   The number of checks that failed.
  */
 static int check_refusals(void) {
-  static const struct state_machine_transition transitions[STATE_COUNT][EVENT_COUNT] = {{{1, 1}, REFUSED}, {{2, 2}, {1, 0}}, {REFUSED, REFUSED}};
-  const struct state_machine right = {.table = &transitions, .state_count = STATE_COUNT, .event_count = EVENT_COUNT, .last_action = LAST_ACTION};
-  const int ends[] = {2, -1, STATE_COUNT};
-  int failures = check_refusal(NULL, ends, 1, STATE_COUNT, "no machine");
-  struct state_machine wrong = right;
-  wrong.table = NULL;
-  failures += check_refusal(&wrong, ends, 1, STATE_COUNT, "no table");
-  wrong = right;
-  wrong.state_count = 0;
-  failures += check_refusal(&wrong, ends, 1, STATE_COUNT, "no state");
-  wrong = right;
-  wrong.event_count = 0;
-  failures += check_refusal(&wrong, ends, 1, STATE_COUNT, "no event");
-  wrong = right;
-  wrong.last_action = 0;
-  failures += check_refusal(&wrong, ends, 1, STATE_COUNT, "no action");
-  wrong = right;
-  wrong.state_count = INT_MAX;
-  wrong.event_count = INT_MAX;
-  failures += check_refusal(&wrong, ends, 1, SIZE_MAX, "more bytes than a size_t can hold");
-
-  failures += check_refusal(&right, NULL, 1, STATE_COUNT, "no list of ends");
-  failures += check_refusal(&right, ends, 0, STATE_COUNT, "no end");
-  failures += check_refusal(&right, &ends[1], 1, STATE_COUNT, "an end of -1");
-  failures += check_refusal(&right, &ends[2], 1, STATE_COUNT, "an end above the last state");
-  failures += check_refusal(&right, ends, 2, STATE_COUNT, "a wrong end behind a right one");
-  failures += check_refusal(&right, ends, 1, STATE_COUNT - 1, "a room that is one byte too small");
-  struct state_machine_finding finding = state_machine_check(&right, ends, 1, NULL, STATE_COUNT);
-  return failures + unit_test_report(SUBJECT, (finding.problem == STATE_MACHINE_NOT_CHECKED), "no room");
+  int failures = check_wrong_machines();
+  failures += check_wrong_ends();
+  failures += check_refusal(&right_machine, STATE_COUNT - 1, "one mark too few");
+  struct state_machine_finding finding = state_machine_check(&right_machine, NULL, STATE_COUNT);
+  failures += unit_test_report(SUBJECT, finding.problem == STATE_MACHINE_NOT_CHECKED, "no marks");
+  return failures + check_shared_marks();
 }
 
 /** {@inheritdoc} */

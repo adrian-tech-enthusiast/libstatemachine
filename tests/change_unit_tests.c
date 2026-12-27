@@ -1,3 +1,8 @@
+/**
+ * @file change_unit_tests.c
+ * @brief The tests of the changes, with lists that are written by hand, and with wrong arguments.
+ */
+
 #include <limits.h>
 #include <stddef.h>
 #include <stdio.h>
@@ -66,7 +71,7 @@ struct expected_change {
  *   1 when they do; otherwise 0.
  */
 static int is_same_entry(struct state_machine_transition first, struct state_machine_transition second) {
-  return (first.action == second.action) && (first.next_state == second.next_state);
+  return first.action == second.action && first.next_state == second.next_state;
 }
 
 /**
@@ -94,7 +99,7 @@ static int is_same_machine(struct state_machine first, struct state_machine seco
   if (first.last_action != second.last_action) {
     return 0;
   }
-  return 1;
+  return first.end_states == second.end_states && first.end_count == second.end_count;
 }
 
 /**
@@ -110,7 +115,7 @@ static int is_same_machine(struct state_machine first, struct state_machine seco
  *   1 when they do; otherwise 0.
  */
 static int is_same_change(struct state_machine_change first, struct state_machine_change second) {
-  if (is_same_machine(first.machine, second.machine) == 0) {
+  if (!is_same_machine(first.machine, second.machine)) {
     return 0;
   }
   if (first.state != second.state) {
@@ -137,7 +142,7 @@ static int is_same_change(struct state_machine_change first, struct state_machin
  */
 static int is_same_room(const struct state_machine_transition *first, const struct state_machine_transition *second, size_t count) {
   for (size_t i = 0; i < count; i++) {
-    if (is_same_entry(first[i], second[i]) == 0) {
+    if (!is_same_entry(first[i], second[i])) {
       return 0;
     }
   }
@@ -172,7 +177,15 @@ static int check_same_machines(void) {
   other = machine;
   other.last_action = 3;
   is_same = is_same_machine(machine, other);
-  return failures + unit_test_report(CHANGE, (is_same == 0), "a machine with another last action");
+  failures += unit_test_report(CHANGE, is_same == 0, "a machine with another last action");
+  other = machine;
+  other.end_states = &other.end_count;
+  is_same = is_same_machine(machine, other);
+  failures += unit_test_report(CHANGE, is_same == 0, "a machine with other ends");
+  other = machine;
+  other.end_count = 1;
+  is_same = is_same_machine(machine, other);
+  return failures + unit_test_report(CHANGE, is_same == 0, "a machine with another number of ends");
 }
 
 /**
@@ -243,23 +256,24 @@ static int check_same_rooms(void) {
  *   1 when it is right; otherwise 0.
  */
 static int is_right_change(const struct state_machine *machine, const struct state_machine_transition *transitions, size_t number, const struct expected_change *expected) {
-  struct state_machine_transition room[MAX_ENTRY_COUNT + 1];
-  memset(room, 99, sizeof(room));
-  const struct state_machine_transition untouched = room[0];
+  struct state_machine_transition entries[MAX_ENTRY_COUNT + 1];
+  memset(entries, 99, sizeof(entries));
+  const struct state_machine_transition untouched = entries[0];
   size_t entry_count = (size_t)(machine->state_count * machine->event_count);
   struct state_machine_change change;
-  int status = state_machine_make_change(machine, number, room, entry_count, &change);
-  if ((status != 0) || (change.state != expected->state) || (change.event != expected->event)) {
+  const struct state_machine_room room = {.entries = entries, .entry_count = entry_count};
+  int status = state_machine_make_change(machine, number, &room, &change);
+  if (status != 0 || change.state != expected->state || change.event != expected->event) {
     return 0;
   }
-  int is_right = is_same_entry(change.transition, expected->transition) && is_same_entry(room[entry_count], untouched);
-  const struct state_machine changed = change.machine;
-  is_right = (is_right != 0) && (changed.table == room) && (changed.state_count == machine->state_count);
-  is_right = (is_right != 0) && (changed.event_count == machine->event_count) && (changed.last_action == machine->last_action);
+  int is_right = is_same_entry(change.transition, expected->transition) && is_same_entry(entries[entry_count], untouched);
+  struct state_machine expected_machine = *machine;
+  expected_machine.table = entries;
+  is_right = is_right != 0 && is_same_machine(change.machine, expected_machine);
   size_t changed_entry = (size_t)((expected->state * machine->event_count) + expected->event);
   for (size_t i = 0; i < entry_count; i++) {
     struct state_machine_transition expected_entry = (i == changed_entry) ? expected->transition : transitions[i];
-    is_right = (is_right != 0) && is_same_entry(room[i], expected_entry);
+    is_right = is_right != 0 && is_same_entry(entries[i], expected_entry);
   }
   return is_right;
 }
@@ -286,7 +300,7 @@ static int check_list(const struct state_machine *machine, const struct state_ma
   int failures = unit_test_report(COUNT, (change_count == list_count), name);
   int is_right = 1;
   for (size_t i = 0; i < list_count; i++) {
-    if (is_right_change(machine, transitions, i, &list[i]) == 0) {
+    if (!is_right_change(machine, transitions, i, &list[i])) {
       printf("The change %zu of the table is wrong.\n", i);
       is_right = 0;
     }
@@ -312,7 +326,8 @@ static int check_lists(void) {
   failures += check_list(&closed, refusing, accepted, 2, "one entry that refuses");
 
   const struct state_machine_transition square[] = {{1, 1}, REFUSED, REFUSED, {2, 1}};
-  const struct state_machine two_states = {.table = &square, .state_count = 2, .event_count = 2, .last_action = 2};
+  int end_state = 1;
+  const struct state_machine two_states = {.table = &square, .state_count = 2, .event_count = 2, .last_action = 2, .end_states = &end_state, .end_count = 1};
   const struct expected_change square_list[] = {
     {0, 0, {0, 0}}, {0, 0, {2, 1}}, {0, 0, {1, 0}},
     {0, 1, {1, 0}}, {0, 1, {2, 0}},
@@ -347,19 +362,20 @@ static int check_lists(void) {
  *   0 when the check passed, otherwise 1.
  */
 static int check_refusal(const struct state_machine *machine, size_t number, size_t room_count, const char *name) {
-  struct state_machine_transition room[MAX_ENTRY_COUNT];
-  struct state_machine_transition room_before[MAX_ENTRY_COUNT];
+  struct state_machine_transition entries[MAX_ENTRY_COUNT];
+  struct state_machine_transition entries_before[MAX_ENTRY_COUNT];
   struct state_machine_change change;
   struct state_machine_change change_before;
-  memset(room, 99, sizeof(room));
-  memset(room_before, 99, sizeof(room_before));
+  memset(entries, 99, sizeof(entries));
+  memset(entries_before, 99, sizeof(entries_before));
   memset(&change, 99, sizeof(change));
   memset(&change_before, 99, sizeof(change_before));
-  int status = state_machine_make_change(machine, number, room, room_count, &change);
-  int is_room_untouched = is_same_room(room, room_before, MAX_ENTRY_COUNT);
+  const struct state_machine_room room = {.entries = entries, .entry_count = room_count};
+  int status = state_machine_make_change(machine, number, &room, &change);
+  int is_room_untouched = is_same_room(entries, entries_before, MAX_ENTRY_COUNT);
   int is_change_untouched = is_same_change(change, change_before);
-  int is_untouched = (is_room_untouched != 0) && (is_change_untouched != 0);
-  return unit_test_report(CHANGE, (status == 1) && (is_untouched != 0), name);
+  int is_untouched = is_room_untouched != 0 && is_change_untouched != 0;
+  return unit_test_report(CHANGE, status == 1 && is_untouched != 0, name);
 }
 
 /**
@@ -403,18 +419,166 @@ static int check_refusals(void) {
   // Each entry has two changes: it is missing, or it goes to the other state.
   failures += check_refusal(&right, 4, MAX_ENTRY_COUNT, "the number behind the last change");
   failures += check_refusal(&right, 0, 1, "a room that is one entry too small");
-  struct state_machine_transition room[2];
-  int status = state_machine_make_change(&right, 0, room, 2, NULL);
-  failures += unit_test_report(CHANGE, (status == 1), "no place for the change");
+  struct state_machine_transition entries[2];
+  const struct state_machine_room room = {.entries = entries, .entry_count = 2};
+  int status = state_machine_make_change(&right, 0, &room, NULL);
+  failures += unit_test_report(CHANGE, status == 1, "no place for the change");
   struct state_machine_change change;
-  status = state_machine_make_change(&right, 0, NULL, 2, &change);
-  failures += unit_test_report(CHANGE, (status == 1), "no room");
-  status = state_machine_make_change(&right, 0, &transitions[0][0], 2, &change);
-  int is_untouched = (transitions[0][0].action == 1) && (transitions[0][0].next_state == 1);
-  failures += unit_test_report(CHANGE, (status == 1) && (is_untouched != 0), "a room that is the table itself");
+  status = state_machine_make_change(&right, 0, NULL, &change);
+  failures += unit_test_report(CHANGE, status == 1, "no room");
+  const struct state_machine_room without_entries = {.entries = NULL, .entry_count = 2};
+  status = state_machine_make_change(&right, 0, &without_entries, &change);
+  failures += unit_test_report(CHANGE, status == 1, "a room without entries");
 
   transitions[1][0].action = STATE_MACHINE_MISSING;
   return failures + check_no_changes(&right, "a table with a missing entry");
+}
+
+/**
+ * How many entries the table below has.
+ */
+#define SQUARE_COUNT 4
+
+/**
+ * Where the table lies in its block: entries of room are on both sides of it.
+ */
+#define SQUARE_START 5
+
+/**
+ * Make a change with a room that begins at each byte of a block, with the table in
+ * its middle.
+ *
+ * @param size_t start
+ *   The first byte of the room.
+ *
+ * @return int
+ *   1 when a room that shares a byte with the table is refused, any other one is
+ *   taken, and the table is as it was; otherwise 0.
+ */
+static int is_room_right(size_t start) {
+  const struct state_machine_transition square[SQUARE_COUNT] = {{1, 1}, REFUSED, REFUSED, {2, 1}};
+  struct state_machine_transition block[(3 * SQUARE_COUNT) + 2] = {{0, 0}};
+  memcpy(&block[SQUARE_START], square, sizeof(square));
+  const struct state_machine machine = {.table = &block[SQUARE_START], .state_count = 2, .event_count = 2, .last_action = 2};
+  unsigned char *bytes = (unsigned char *)block;
+  void *place = &bytes[start];
+  const struct state_machine_room room = {.entries = place, .entry_count = SQUARE_COUNT};
+  struct state_machine_change change;
+  int status = state_machine_make_change(&machine, 0, &room, &change);
+  size_t table_start = SQUARE_START * sizeof(square[0]);
+  int is_apart = start + sizeof(square) <= table_start || start >= table_start + sizeof(square);
+  int expected_status = (is_apart != 0) ? 0 : 1;
+  return status == expected_status && is_same_room(&block[SQUARE_START], square, SQUARE_COUNT);
+}
+
+/**
+ * Check a room at each place around the table: before it, over its first entry, over
+ * all of it, over its last one and behind it. An int has 4 bytes, so a room can also
+ * begin in the middle of an entry.
+ *
+ * @return int
+ *   0 when the check passed, otherwise 1.
+ */
+static int check_shared_rooms(void) {
+  int wrong_count = 0;
+  size_t last_start = (2 * SQUARE_COUNT + 2) * sizeof(struct state_machine_transition);
+  for (size_t start = 0; start <= last_start; start += sizeof(int)) {
+    if (!is_room_right(start)) {
+      wrong_count++;
+    }
+  }
+  return unit_test_report(CHANGE, wrong_count == 0, "a room is refused exactly when it shares memory with the table");
+}
+
+/**
+ * How many entries the row below has: they take more bytes than a change, so one can lie
+ * inside.
+ */
+#define ROW_COUNT 20
+
+/**
+ * Check a change that would be written into the table or into the room.
+ *
+ * @return int
+ *   The number of checks that failed.
+ */
+static int check_shared_changes(void) {
+  _Alignas(max_align_t) struct state_machine_transition row[ROW_COUNT];
+  _Alignas(max_align_t) struct state_machine_transition entries[ROW_COUNT];
+  for (size_t i = 0; i < ROW_COUNT; i++) {
+    row[i] = (struct state_machine_transition){1, 0};
+    entries[i] = (struct state_machine_transition){99, 99};
+  }
+  const struct state_machine machine = {.table = row, .state_count = 1, .event_count = ROW_COUNT, .last_action = 1};
+  const struct state_machine_room room = {.entries = entries, .entry_count = ROW_COUNT};
+  void *place = row;
+  int status = state_machine_make_change(&machine, 0, &room, place);
+  int failures = unit_test_report(CHANGE, status == 1 && row[0].action == 1, "a change in the table is refused");
+  place = entries;
+  status = state_machine_make_change(&machine, 0, &room, place);
+  failures += unit_test_report(CHANGE, status == 1 && entries[0].action == 99, "a change in the room is refused");
+  return failures;
+}
+
+/**
+ * Check a second change that would be written over the machine that it starts from.
+ *
+ * @return int
+ *   0 when the check passed, otherwise 1.
+ */
+static int check_change_of_change(void) {
+  const struct state_machine_transition transitions[] = {{1, 0}, {2, 0}};
+  const struct state_machine machine = {.table = &transitions, .state_count = 1, .event_count = 2, .last_action = 2};
+  struct state_machine_transition entries[2][2];
+  const struct state_machine_room first_room = {.entries = entries[0], .entry_count = 2};
+  const struct state_machine_room second_room = {.entries = entries[1], .entry_count = 2};
+  struct state_machine_change change;
+  int first_status = state_machine_make_change(&machine, 0, &first_room, &change);
+  const struct state_machine *changed = &change.machine;
+  int second_status = state_machine_make_change(changed, 0, &second_room, &change);
+  int is_right = first_status == 0 && second_status == 1 && changed->table == entries[0];
+  return unit_test_report(CHANGE, is_right, "a change over the machine itself is refused");
+}
+
+/**
+ * Check that a wrong number of ends changes nothing here, because only the check reads
+ * the ends.
+ *
+ * @return int
+ *   The number of checks that failed.
+ */
+static int check_wrong_ends(void) {
+  const struct state_machine_transition accepting[] = {{1, 0}};
+  const struct expected_change missing[] = {{0, 0, {0, 0}}};
+  int end_state = 0;
+  struct state_machine machine = {.table = &accepting, .state_count = 1, .event_count = 1, .last_action = 1, .end_states = &end_state, .end_count = -1};
+  int failures = check_list(&machine, accepting, missing, 1, "a machine with -1 ends");
+  machine.end_states = NULL;
+  machine.end_count = 1;
+  return failures + check_list(&machine, accepting, missing, 1, "a machine with an end, but no list of them");
+}
+
+/**
+ * Check a room that lies over the list of ends, and over a list without an end.
+ *
+ * @return int
+ *   The number of checks that failed.
+ */
+static int check_room_over_ends(void) {
+  const struct state_machine_transition transitions[] = {{1, 0}, {2, 0}};
+
+  // The room has four numbers, and the last one is the end.
+  struct state_machine_transition entries[2] = {{0, 0}, {0, 0}};
+  struct state_machine machine = {.table = &transitions, .state_count = 1, .event_count = 2, .last_action = 2};
+  machine.end_states = &entries[1].next_state;
+  machine.end_count = 1;
+  const struct state_machine_room room = {.entries = entries, .entry_count = 2};
+  struct state_machine_change change;
+  int status = state_machine_make_change(&machine, 0, &room, &change);
+  int failures = unit_test_report(CHANGE, status == 1 && entries[0].action == 0, "a room over the list of ends is refused");
+  machine.end_count = 0;
+  status = state_machine_make_change(&machine, 0, &room, &change);
+  return failures + unit_test_report(CHANGE, status == 0, "a list without an end is in nobody's way");
 }
 
 /**
@@ -431,12 +595,12 @@ static int check_largest_action(void) {
   const struct expected_change last_action = {0, 0, {INT_MAX - 1, 0}};
   const struct expected_change last_change = {0, 1, {INT_MAX, 0}};
   int is_right = is_right_change(&machine, transitions, (size_t)INT_MAX - 1, &last_action);
-  is_right = (is_right != 0) && is_right_change(&machine, transitions, (2 * (size_t)INT_MAX) - 1, &last_change);
+  is_right = is_right != 0 && is_right_change(&machine, transitions, (2 * (size_t)INT_MAX) - 1, &last_change);
   return failures + unit_test_report(CHANGE, is_right, "the largest action");
 }
 
 /**
- * The checks of a program for its table, which forget one entry on purpose: nobody
+ * Run the checks of a program for its table, which forget one entry on purpose: nobody
  * takes event 1 in state 1.
  *
  * @param const struct state_machine *machine
@@ -451,7 +615,7 @@ static int passes_forgetful_checks(const struct state_machine *machine) {
   for (size_t i = 0; i < (sizeof(steps) / sizeof(steps[0])); i++) {
     int state = steps[i][0];
     int action = state_machine_step(machine, &state, steps[i][1]);
-    if ((action != steps[i][2]) || (state != steps[i][3])) {
+    if (action != steps[i][2] || state != steps[i][3]) {
       return 0;
     }
   }
@@ -471,16 +635,17 @@ static int check_forgotten_entry(void) {
   size_t passed_count = 0;
   int is_right = 1;
   for (size_t i = 0; i < change_count; i++) {
-    struct state_machine_transition room[4];
+    struct state_machine_transition entries[4];
+    const struct state_machine_room room = {.entries = entries, .entry_count = 4};
     struct state_machine_change change;
-    int status = state_machine_make_change(&machine, i, room, 4, &change);
+    int status = state_machine_make_change(&machine, i, &room, &change);
     int has_passed = passes_forgetful_checks(&change.machine);
-    int is_forgotten = (change.state == 1) && (change.event == 1);
-    is_right = (is_right != 0) && (status == 0) && (has_passed == is_forgotten);
+    int is_forgotten = change.state == 1 && change.event == 1;
+    is_right = is_right != 0 && status == 0 && has_passed == is_forgotten;
     passed_count += (has_passed != 0);
   }
   // It can be missing, have one of two other actions, or go to the other state.
-  return unit_test_report(CHANGE, (is_right != 0) && (passed_count == 4), "exactly the changes of a forgotten entry pass");
+  return unit_test_report(CHANGE, is_right != 0 && passed_count == 4, "exactly the changes of a forgotten entry pass");
 }
 
 /** {@inheritdoc} */
@@ -490,6 +655,11 @@ int run_change_unit_tests(void) {
   failures += check_same_rooms();
   failures += check_lists();
   failures += check_refusals();
+  failures += check_shared_rooms();
+  failures += check_shared_changes();
+  failures += check_change_of_change();
+  failures += check_room_over_ends();
+  failures += check_wrong_ends();
   failures += check_largest_action();
   failures += check_forgotten_entry();
   return failures;

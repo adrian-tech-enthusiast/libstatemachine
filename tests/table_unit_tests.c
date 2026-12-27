@@ -1,3 +1,8 @@
+/**
+ * @file table_unit_tests.c
+ * @brief The tests of the functions that read a table as it is written.
+ */
+
 #include <limits.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -71,7 +76,7 @@ static int check_sizes(void) {
 static int check_right_entries(void) {
   const struct state_machine machine = {.table = &transitions, .state_count = 1, .event_count = 2, .last_action = 1};
   struct state_machine_finding finding = state_machine_table_find_problem(&machine);
-  int is_right = (finding.problem == STATE_MACHINE_NO_PROBLEM) && (finding.state == -1) && (finding.event == -1);
+  int is_right = finding.problem == STATE_MACHINE_NO_PROBLEM && finding.state == -1 && finding.event == -1;
   return unit_test_report("state_machine_table_find_problem()", is_right, "right entries have no problem and no place");
 }
 

@@ -1,3 +1,8 @@
+/**
+ * @file random_table_unit_tests.c
+ * @brief The check and the changes of random tables, against second versions that are written in another way.
+ */
+
 #include <stddef.h>
 #include <stdio.h>
 #include <string.h>
@@ -78,13 +83,6 @@ struct random_machine {
    * @var int end_states[2].
    */
   int end_states[2];
-
-  /**
-   * Their number.
-   *
-   * @var int end_count.
-   */
-  int end_count;
 };
 
 /**
@@ -114,9 +112,10 @@ static void fill_machine(struct prng *prng, struct random_machine *random) {
   machine.state_count = pick_number(prng, 1, MAX_STATE_COUNT);
   machine.event_count = pick_number(prng, 1, MAX_EVENT_COUNT);
   machine.last_action = pick_number(prng, 1, MAX_LAST_ACTION);
-  random->machine = machine;
   random->entry_count = machine.state_count * machine.event_count;
-  random->end_count = pick_number(prng, 1, 2);
+  machine.end_states = random->end_states;
+  machine.end_count = pick_number(prng, 1, 2);
+  random->machine = machine;
   random->end_states[0] = pick_number(prng, 0, machine.state_count - 1);
   random->end_states[1] = pick_number(prng, 0, machine.state_count - 1);
 
@@ -154,8 +153,8 @@ static struct state_machine_finding find_wrong_entry(const struct random_machine
     int action = random->transitions[i].action;
     int next_state = random->transitions[i].next_state;
     enum state_machine_problem problem = STATE_MACHINE_NO_PROBLEM;
-    if ((action >= 1) && (action <= random->machine.last_action)) {
-      int is_state = (next_state >= 0) && (next_state < random->machine.state_count);
+    if (action >= 1 && action <= random->machine.last_action) {
+      int is_state = next_state >= 0 && next_state < random->machine.state_count;
       problem = (is_state != 0) ? STATE_MACHINE_NO_PROBLEM : STATE_MACHINE_NEXT_STATE_OUTSIDE;
     } else if (action == 0) {
       problem = STATE_MACHINE_ENTRY_MISSING;
@@ -184,7 +183,7 @@ static struct state_machine_finding find_wrong_entry(const struct random_machine
 static void join_ways(int ways[MAX_STATE_COUNT][MAX_STATE_COUNT], int middle) {
   for (int from = 0; from < MAX_STATE_COUNT; from++) {
     for (int to = 0; to < MAX_STATE_COUNT; to++) {
-      if ((ways[from][middle] == 1) && (ways[middle][to] == 1)) {
+      if (ways[from][middle] == 1 && ways[middle][to] == 1) {
         ways[from][to] = 1;
       }
     }
@@ -221,7 +220,7 @@ static struct state_machine_finding find_problem(const struct random_machine *ra
   // The last look counts, so the states that are never reached come after the others.
   for (int i = random->machine.state_count - 1; i >= 0; i--) {
     int has_end = ways[i][random->end_states[0]];
-    if (random->end_count == 2) {
+    if (random->machine.end_count == 2) {
       has_end = has_end + ways[i][random->end_states[1]];
     }
     if (has_end == 0) {
@@ -256,7 +255,7 @@ static struct state_machine_finding find_problem(const struct random_machine *ra
 static int is_change(const struct random_machine *random, int entry, int action, int next_state) {
   struct state_machine_transition transition = random->transitions[entry];
   if (transition.action == STATE_MACHINE_REFUSED) {
-    return (action > 0) && (next_state == (entry / random->machine.event_count));
+    return action > 0 && next_state == (entry / random->machine.event_count);
   }
   if (action == STATE_MACHINE_MISSING) {
     return next_state == 0;
@@ -280,20 +279,21 @@ static int is_change(const struct random_machine *random, int entry, int action,
  *   otherwise 0.
  */
 static int mark_change(const struct random_machine *random, size_t number, struct change_marks *made) {
-  struct state_machine_transition room[MAX_ENTRY_COUNT];
+  struct state_machine_transition entries[MAX_ENTRY_COUNT];
+  const struct state_machine_room room = {.entries = entries, .entry_count = MAX_ENTRY_COUNT};
   struct state_machine_change change;
-  int status = state_machine_make_change(&random->machine, number, room, MAX_ENTRY_COUNT, &change);
+  int status = state_machine_make_change(&random->machine, number, &room, &change);
   if (status != 0) {
     return 0;
   }
   int entry = (change.state * random->machine.event_count) + change.event;
   for (int i = 0; i < random->entry_count; i++) {
-    int is_different = (memcmp(&room[i], &random->transitions[i], sizeof(room[i])) != 0);
+    int is_different = (memcmp(&entries[i], &random->transitions[i], sizeof(entries[i])) != 0);
     if (is_different != (i == entry)) {
       return 0;
     }
   }
-  unsigned char *mark = &made->marks[entry][room[entry].action][room[entry].next_state];
+  unsigned char *mark = &made->marks[entry][entries[entry].action][entries[entry].next_state];
   int is_new = (*mark == 0);
   *mark = 1;
   return is_new;
@@ -313,7 +313,7 @@ static int has_right_changes(const struct random_machine *random) {
   size_t change_count = state_machine_count_changes(&random->machine);
   int is_right = 1;
   for (size_t i = 0; i < change_count; i++) {
-    is_right = (is_right != 0) && mark_change(random, i, &made);
+    is_right = is_right != 0 && mark_change(random, i, &made);
   }
   int action_count = random->machine.last_action + 1;
   int state_count = random->machine.state_count;
@@ -323,7 +323,7 @@ static int has_right_changes(const struct random_machine *random) {
     int action = (i / state_count) % action_count;
     int entry = i / state_count / action_count;
     int is_expected = is_change(random, entry, action, next_state);
-    is_right = (is_right != 0) && (made.marks[entry][action][next_state] == is_expected);
+    is_right = is_right != 0 && made.marks[entry][action][next_state] == is_expected;
   }
   return is_right;
 }
@@ -338,17 +338,18 @@ int run_random_table_unit_tests(void) {
   for (int i = 0; i < TABLE_COUNT; i++) {
     struct random_machine random;
     fill_machine(&prng, &random);
-    unsigned char room[MAX_STATE_COUNT];
-    struct state_machine_finding finding = state_machine_check(&random.machine, random.end_states, random.end_count, room, sizeof(room));
+    unsigned char marks[MAX_STATE_COUNT];
+    struct state_machine_finding finding = state_machine_check(&random.machine, marks, sizeof(marks));
     struct state_machine_finding expected = find_problem(&random);
     problem_counts[expected.problem]++;
-    wrong_finding_count += (finding.problem != expected.problem) || (finding.state != expected.state) || (finding.event != expected.event);
+    wrong_finding_count += finding.problem != expected.problem || finding.state != expected.state || finding.event != expected.event;
 
     struct state_machine_finding wrong_entry = find_wrong_entry(&random);
     if (wrong_entry.problem == STATE_MACHINE_NO_PROBLEM) {
-      wrong_change_count += (has_right_changes(&random) == 0);
+      wrong_change_count += has_right_changes(&random) ? 0 : 1;
     } else {
-      wrong_change_count += (state_machine_count_changes(&random.machine) != 0);
+      size_t change_count = state_machine_count_changes(&random.machine);
+      wrong_change_count += (change_count == 0) ? 0 : 1;
     }
   }
   int failures = unit_test_report("state_machine_check()", (wrong_finding_count == 0), "random tables have the problem that a square of ways finds");
@@ -358,7 +359,7 @@ int run_random_table_unit_tests(void) {
   printf("Of %d random tables, this many have the problems 0 to %d:", TABLE_COUNT, PROBLEM_COUNT - 1);
   for (int i = 0; i < PROBLEM_COUNT; i++) {
     printf(" %zu", problem_counts[i]);
-    if ((i != STATE_MACHINE_NOT_CHECKED) && (problem_counts[i] < MIN_TABLE_COUNT)) {
+    if (i != STATE_MACHINE_NOT_CHECKED && problem_counts[i] < MIN_TABLE_COUNT) {
       is_each_there = 0;
     }
   }

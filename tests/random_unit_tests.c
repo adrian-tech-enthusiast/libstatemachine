@@ -1,3 +1,8 @@
+/**
+ * @file random_unit_tests.c
+ * @brief Steps through random tables, against a list of rules.
+ */
+
 #include <stddef.h>
 #include <stdio.h>
 #include <prng.h>
@@ -140,7 +145,7 @@ static void write_random_table(struct prng *prng, struct state_machine_transitio
 static int follow_rules(const struct rule_list *list, int *state, int event) {
   for (int i = 0; i < list->rule_count; i++) {
     const struct rule *rule = &list->rules[i];
-    if ((rule->state == *state) && (rule->event == event)) {
+    if (rule->state == *state && rule->event == event) {
       *state = rule->next_state;
       return rule->action;
     }
@@ -175,7 +180,7 @@ static size_t compare_one_table(struct prng *prng, size_t *accepted_count) {
     int other_state = state;
     int action = state_machine_step(&machine, &state, event);
     int other_action = follow_rules(&list, &other_state, event);
-    difference_count += (action != other_action) || (state != other_state);
+    difference_count += action != other_action || state != other_state;
     if (other_action == STATE_MACHINE_REFUSED) {
       state = pick_number(prng, -1, machine.state_count);
     } else {
@@ -197,6 +202,6 @@ int run_random_unit_tests(void) {
   size_t refused_count = ((size_t)TABLE_COUNT * STEP_COUNT) - accepted_count;
   printf("Of the steps through %d random tables, %zu are accepted and %zu are refused.\n", TABLE_COUNT, accepted_count, refused_count);
   int failures = unit_test_report("state_machine_step()", (difference_count == 0), "random tables do the same as a list of rules");
-  int is_both_sided = (accepted_count >= MIN_STEP_COUNT) && (refused_count >= MIN_STEP_COUNT);
+  int is_both_sided = accepted_count >= MIN_STEP_COUNT && refused_count >= MIN_STEP_COUNT;
   return failures + unit_test_report("state_machine_step()", is_both_sided, "enough random steps of each kind");
 }
