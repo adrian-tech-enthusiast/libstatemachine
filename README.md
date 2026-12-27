@@ -369,6 +369,25 @@ Each function is described in [`include/state_machine.h`](include/state_machine.
 | `struct state_machine_room` | the memory for the copy of the table |
 | `struct state_machine_change` | the machine with the changed table, and which entry is changed |
 
+## How it is built
+
+`state_machine_step()` and `state_machine_find()` stand in the header, so that the compiler puts
+them into the loop of a program. The rest is for tests, in five files. `table.c` and `reach.c` need
+none of the others, `memory.c` needs the table, and nothing needs the last two:
+
+| File | What it does |
+|---|---|
+| `table.c` | reads a table as it is written, and finds the first entry that is wrong by itself |
+| `memory.c` | tells whether a call may write to the memory that the program gives |
+| `reach.c` | walks from state to state: which one is never reached, and which one leads to no end? |
+| `check.c` | `state_machine_check()`: asks the three above, one after the other |
+| `change.c` | counts the changes of a table, and makes one of them in a copy |
+
+So `state_machine_check()` first looks at what it was given: the numbers of the machine, its ends,
+and the memory for the marks. Then `table.c` goes through the entries, and the first wrong one is
+the answer. When all are right, `reach.c` marks each state that events reach from state 0, and then
+each one from which they lead to an end. The first state without a mark is the answer.
+
 ## From version 1 to version 2
 
 `state_machine_step()`, `state_machine_find()` and `state_machine_count_changes()` answer as before.

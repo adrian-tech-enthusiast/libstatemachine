@@ -1,12 +1,11 @@
 /**
  * @file table.c
  * @brief Read a table as it is written, and find the first entry that is wrong by
- *   itself.
+ *   itself. All other files ask this one, and it asks none of them.
  */
 
 #include <stdint.h>
 #include <string.h>
-#include "block.h"
 #include "table.h"
 
 /** {@inheritdoc} */
@@ -93,33 +92,4 @@ struct state_machine_finding state_machine_internal_table_find_problem(const str
     }
   }
   return finding;
-}
-
-/**
- * Give the size of the list of ends.
- *
- * @param const struct state_machine *machine
- *   The machine.
- *
- * @return size_t
- *   The size in bytes; 0 when the program has left the list out.
- */
-static size_t end_list_size(const struct state_machine *machine) {
-  if (machine->end_states == NULL || machine->end_count < 1) {
-    return 0;
-  }
-  return (size_t)machine->end_count * sizeof(*machine->end_states);
-}
-
-/** {@inheritdoc} */
-int state_machine_internal_shares_memory(const struct state_machine *machine, const void *block, size_t size) {
-  if (state_machine_internal_blocks_overlap(block, size, machine, sizeof(*machine))) {
-    return 1;
-  }
-  size_t end_size = end_list_size(machine);
-  if (state_machine_internal_blocks_overlap(block, size, machine->end_states, end_size)) {
-    return 1;
-  }
-  size_t table_size = state_machine_internal_table_size(machine);
-  return state_machine_internal_blocks_overlap(block, size, machine->table, table_size);
 }

@@ -1,6 +1,7 @@
 /**
  * @file table.h
- * @brief Read a table as it is written, also the entries that refuse.
+ * @brief What the other files ask a table: its size, its states, its entries as they are
+ *   written, also those that refuse, and the first one that is wrong by itself.
  */
 #ifndef TABLE_H
 #define TABLE_H
@@ -110,21 +111,5 @@ struct state_machine_transition state_machine_internal_table_read(const struct s
  *   The problem and its place, or STATE_MACHINE_NO_PROBLEM.
  */
 struct state_machine_finding state_machine_internal_table_find_problem(const struct state_machine *machine);
-
-/**
- * Tell whether a block of memory shares a byte with a machine, its table or its list of
- * ends. Writing to the block would change them then.
- *
- * @param const struct state_machine *machine
- *   A machine that is usable.
- * @param const void *block
- *   The block.
- * @param size_t size
- *   Its bytes.
- *
- * @return int
- *   1 when it does; otherwise 0.
- */
-int state_machine_internal_shares_memory(const struct state_machine *machine, const void *block, size_t size);
 
 #endif // TABLE_H

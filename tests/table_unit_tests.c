@@ -80,23 +80,8 @@ static int check_right_entries(void) {
   return unit_test_report("state_machine_internal_table_find_problem()", is_right, "right entries have no problem and no place");
 }
 
-/**
- * Check a machine without a list of ends, but with a large number of them: a list that
- * isn't there has no byte, so it doesn't begin at the address 0 either.
- *
- * @return int
- *   0 when the check passed, otherwise 1.
- */
-static int check_missing_list(void) {
-  const struct state_machine machine = {&transitions, 1, 2, 1, NULL, INT_MAX};
-  int is_shared = state_machine_internal_shares_memory(&machine, NULL, 1);
-  return unit_test_report("state_machine_internal_shares_memory()", is_shared == 0, "a list of ends that isn't there has no byte");
-}
-
 /** {@inheritdoc} */
 int run_table_unit_tests(void) {
   int failures = check_sizes();
-  failures += check_right_entries();
-  failures += check_missing_list();
-  return failures;
+  return failures + check_right_entries();
 }

@@ -1,11 +1,12 @@
 /**
  * @file change.c
- * @brief Count the changes of a table, and make one of them in a copy.
+ * @brief Count the changes of a table, and make one of them in a copy, so that the tests of a
+ *   program can show that they notice it.
  */
 
 #include <stdint.h>
 #include <string.h>
-#include "block.h"
+#include "memory.h"
 #include "table.h"
 
 /**
@@ -85,19 +86,6 @@ static int changes_fit_into_size(const struct state_machine *machine) {
 static int has_right_entries(const struct state_machine *machine) {
   struct state_machine_finding finding = state_machine_internal_table_find_problem(machine);
   return finding.problem == STATE_MACHINE_NO_PROBLEM;
-}
-
-/** {@inheritdoc} */
-size_t state_machine_count_changes(const struct state_machine *machine) {
-  if (!state_machine_internal_table_is_usable(machine) || !changes_fit_into_size(machine) || !has_right_entries(machine)) {
-    return 0;
-  }
-  size_t change_count = 0;
-  size_t entry_count = state_machine_internal_table_count_entries(machine);
-  for (size_t entry = 0; entry < entry_count; entry++) {
-    change_count += count_entry_changes(machine, entry);
-  }
-  return change_count;
 }
 
 /**
@@ -210,6 +198,19 @@ static int change_can_be_written(const struct state_machine *machine, const stru
   }
   size_t table_size = state_machine_internal_table_size(machine);
   return !state_machine_internal_blocks_overlap(change, sizeof(*change), room->entries, table_size);
+}
+
+/** {@inheritdoc} */
+size_t state_machine_count_changes(const struct state_machine *machine) {
+  if (!state_machine_internal_table_is_usable(machine) || !changes_fit_into_size(machine) || !has_right_entries(machine)) {
+    return 0;
+  }
+  size_t change_count = 0;
+  size_t entry_count = state_machine_internal_table_count_entries(machine);
+  for (size_t entry = 0; entry < entry_count; entry++) {
+    change_count += count_entry_changes(machine, entry);
+  }
+  return change_count;
 }
 
 /** {@inheritdoc} */

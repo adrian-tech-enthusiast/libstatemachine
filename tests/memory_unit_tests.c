@@ -1,12 +1,14 @@
 /**
- * @file block_unit_tests.c
- * @brief The tests of the question whether two blocks share a byte.
+ * @file memory_unit_tests.c
+ * @brief The tests of the two questions about memory: whether two blocks share a byte, and
+ *   whether a block shares one with a machine.
  */
 
+#include <limits.h>
 #include <stddef.h>
 #include <test.h>
-#include "../src/block.h"
-#include "block_unit_tests.h"
+#include "../src/memory.h"
+#include "memory_unit_tests.h"
 
 /**
  * Two parts of one array of 8 bytes, and whether they share a byte.
@@ -72,8 +74,13 @@ static const struct block_case block_cases[] = {
   {"two empty ones at the same place", 3, 0, 3, 0, 0},
 };
 
-/** {@inheritdoc} */
-int run_block_unit_tests(void) {
+/**
+ * Check each pair of parts.
+ *
+ * @return int
+ *   The number of checks that failed.
+ */
+static int check_blocks(void) {
   const char bytes[8] = {0};
   int failures = 0;
   for (size_t i = 0; i < sizeof(block_cases) / sizeof(block_cases[0]); i++) {
@@ -82,4 +89,24 @@ int run_block_unit_tests(void) {
     failures += unit_test_report("state_machine_internal_blocks_overlap()", is_shared == test->expected, test->name);
   }
   return failures;
+}
+
+/**
+ * Check a machine without a list of ends, but with a large number of them: a list that
+ * isn't there has no byte, so it doesn't begin at the address 0 either.
+ *
+ * @return int
+ *   0 when the check passed, otherwise 1.
+ */
+static int check_missing_list(void) {
+  const struct state_machine_transition transition = {1, 0};
+  const struct state_machine machine = {&transition, 1, 1, 1, NULL, INT_MAX};
+  int is_shared = state_machine_internal_shares_memory(&machine, NULL, 1);
+  return unit_test_report("state_machine_internal_shares_memory()", is_shared == 0, "a list of ends that isn't there has no byte");
+}
+
+/** {@inheritdoc} */
+int run_memory_unit_tests(void) {
+  int failures = check_blocks();
+  return failures + check_missing_list();
 }
