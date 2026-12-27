@@ -8,6 +8,26 @@
 #include "../include/state_machine.h"
 
 /**
+ * The place of an entry in its table.
+ */
+struct state_machine_place {
+
+  /**
+   * The state, which is the row.
+   *
+   * @var int state.
+   */
+  int state;
+
+  /**
+   * The event, which is the column.
+   *
+   * @var int event.
+   */
+  int event;
+};
+
+/**
  * Tell whether the numbers of a machine describe a table.
  *
  * @param const struct state_machine *machine
@@ -29,6 +49,32 @@ int state_machine_table_is_usable(const struct state_machine *machine);
  *   The number.
  */
 size_t state_machine_table_count_entries(const struct state_machine *machine);
+
+/**
+ * Tell whether a state is one of the table.
+ *
+ * @param const struct state_machine *machine
+ *   A machine that is usable.
+ * @param int state
+ *   The state.
+ *
+ * @return int
+ *   1 when it is; otherwise 0.
+ */
+int state_machine_table_has_state(const struct state_machine *machine, int state);
+
+/**
+ * Give the state and the event of an entry.
+ *
+ * @param const struct state_machine *machine
+ *   A machine that is usable.
+ * @param size_t entry
+ *   The number of the entry, from 0, state by state and event by event.
+ *
+ * @return struct state_machine_place
+ *   Its place.
+ */
+struct state_machine_place state_machine_table_find_place(const struct state_machine *machine, size_t entry);
 
 /**
  * Give an entry as it is written.
