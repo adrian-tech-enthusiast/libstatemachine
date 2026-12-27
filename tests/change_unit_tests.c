@@ -752,7 +752,7 @@ static int check_room_in_its_entries(void) {
   _Alignas(max_align_t) struct state_machine_transition entries[SQUARE_COUNT];
   const struct state_machine_room room = {.entries = entries, .entry_count = SQUARE_COUNT};
   memcpy(entries, &room, sizeof(room));
-  void *place = entries;
+  const void *place = entries;
   const struct state_machine machine = {square_table, 2, 2, 2, NULL, 0};
   struct state_machine_change change;
   int status = state_machine_make_change(&machine, 0, place, &change);

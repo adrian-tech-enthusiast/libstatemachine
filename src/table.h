@@ -1,6 +1,7 @@
 /**
  * @file table.h
- * @brief Read a table as it is written, also the entries that refuse.
+ * @brief What the other files ask a table: its size, its states, its entries as they are
+ *   written, also those that refuse, and the first one that is wrong by itself.
  */
 #ifndef TABLE_H
 #define TABLE_H
@@ -37,7 +38,7 @@ struct state_machine_place {
  *   1 when there is a table, each number is at least 1, and a size_t can hold the
  *   size of the table in bytes; otherwise 0.
  */
-int state_machine_table_is_usable(const struct state_machine *machine);
+int state_machine_internal_table_is_usable(const struct state_machine *machine);
 
 /**
  * Give the number of entries.
@@ -48,7 +49,7 @@ int state_machine_table_is_usable(const struct state_machine *machine);
  * @return size_t
  *   The number.
  */
-size_t state_machine_table_count_entries(const struct state_machine *machine);
+size_t state_machine_internal_table_count_entries(const struct state_machine *machine);
 
 /**
  * Give the size of the table.
@@ -59,7 +60,7 @@ size_t state_machine_table_count_entries(const struct state_machine *machine);
  * @return size_t
  *   Its bytes.
  */
-size_t state_machine_table_size(const struct state_machine *machine);
+size_t state_machine_internal_table_size(const struct state_machine *machine);
 
 /**
  * Tell whether a state is one of the table.
@@ -72,7 +73,7 @@ size_t state_machine_table_size(const struct state_machine *machine);
  * @return int
  *   1 when it is; otherwise 0.
  */
-int state_machine_table_has_state(const struct state_machine *machine, int state);
+int state_machine_internal_table_has_state(const struct state_machine *machine, int state);
 
 /**
  * Give the state and the event of an entry.
@@ -85,7 +86,7 @@ int state_machine_table_has_state(const struct state_machine *machine, int state
  * @return struct state_machine_place
  *   Its place.
  */
-struct state_machine_place state_machine_table_find_place(const struct state_machine *machine, size_t entry);
+struct state_machine_place state_machine_internal_table_find_place(const struct state_machine *machine, size_t entry);
 
 /**
  * Give an entry as it is written.
@@ -98,7 +99,7 @@ struct state_machine_place state_machine_table_find_place(const struct state_mac
  * @return struct state_machine_transition
  *   The entry.
  */
-struct state_machine_transition state_machine_table_read(const struct state_machine *machine, size_t entry);
+struct state_machine_transition state_machine_internal_table_read(const struct state_machine *machine, size_t entry);
 
 /**
  * Find the first entry that is wrong by itself.
@@ -109,22 +110,6 @@ struct state_machine_transition state_machine_table_read(const struct state_mach
  * @return struct state_machine_finding
  *   The problem and its place, or STATE_MACHINE_NO_PROBLEM.
  */
-struct state_machine_finding state_machine_table_find_problem(const struct state_machine *machine);
-
-/**
- * Tell whether a block of memory shares a byte with a machine, its table or its list of
- * ends. Writing to the block would change them then.
- *
- * @param const struct state_machine *machine
- *   A machine that is usable.
- * @param const void *block
- *   The block.
- * @param size_t size
- *   Its bytes.
- *
- * @return int
- *   1 when it does; otherwise 0.
- */
-int state_machine_shares_memory(const struct state_machine *machine, const void *block, size_t size);
+struct state_machine_finding state_machine_internal_table_find_problem(const struct state_machine *machine);
 
 #endif // TABLE_H

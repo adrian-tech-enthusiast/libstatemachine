@@ -260,7 +260,7 @@ struct state_machine_change {
  *   The entry of the table. NULL when it refuses the event, when the state or the
  *   event is outside of the table, or when there is no machine or no table.
  */
-static inline const struct state_machine_transition *state_machine_find(const struct state_machine *machine, int state, int event) {
+static inline const struct state_machine_transition* state_machine_find(const struct state_machine *machine, int state, int event) {
   if (machine == NULL || machine->table == NULL) {
     return NULL;
   }
