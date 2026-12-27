@@ -1,10 +1,10 @@
 /**
  * @file main.c
- * @brief Runs every group of tests.
+ * @brief The test program: it runs every group of tests.
  */
 
-#include <stdio.h>
-#include <stdlib.h>
+#include <stddef.h>
+#include <test.h>
 #include "block_unit_tests.h"
 #include "change_unit_tests.h"
 #include "check_unit_tests.h"
@@ -14,23 +14,22 @@
 #include "table_unit_tests.h"
 
 /**
- * Run every unit test.
+ * Run every group of tests.
  *
  * @return int
- *   EXIT_SUCCESS when all of them pass; otherwise EXIT_FAILURE.
+ *   EXIT_SUCCESS when all of them passed; otherwise EXIT_FAILURE.
  */
 int main(void) {
-  int failures = run_step_unit_tests();
-  failures += run_random_unit_tests();
-  failures += run_table_unit_tests();
-  failures += run_block_unit_tests();
-  failures += run_check_unit_tests();
-  failures += run_change_unit_tests();
-  failures += run_random_table_unit_tests();
-  if (failures > 0) {
-    printf("%d checks failed.\n", failures);
-    return EXIT_FAILURE;
-  }
-  printf("Every check passed.\n");
-  return EXIT_SUCCESS;
+  static const struct unit_test_group groups[] = {
+    {"the search and the step", run_step_unit_tests},
+    {"steps through random tables", run_random_unit_tests},
+    {"a table as it is written", run_table_unit_tests},
+    {"two blocks of memory", run_block_unit_tests},
+    {"the check", run_check_unit_tests},
+    {"the changes", run_change_unit_tests},
+    {"the check and the changes of random tables", run_random_table_unit_tests},
+  };
+
+  // The library allocates nothing, so there are no blocks to count.
+  return unit_test_run_groups(groups, sizeof(groups) / sizeof(groups[0]), NULL, NULL);
 }

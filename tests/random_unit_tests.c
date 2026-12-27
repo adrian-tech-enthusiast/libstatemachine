@@ -97,6 +97,48 @@ struct rule_list {
 };
 
 /**
+ * What the random steps gave.
+ */
+struct step_tally {
+
+  /**
+   * The steps that both versions accept.
+   *
+   * @var size_t accepted_count.
+   */
+  size_t accepted_count;
+
+  /**
+   * The steps in which they differ.
+   *
+   * @var size_t difference_count.
+   */
+  size_t difference_count;
+};
+
+/**
+ * Pick a random entry. One next state in ten is outside of the table.
+ *
+ * @param struct prng *prng
+ *   The random numbers.
+ * @param int state_count
+ *   The number of states.
+ *
+ * @return struct state_machine_transition
+ *   The entry.
+ */
+static struct state_machine_transition pick_transition(struct prng *prng, int state_count) {
+  int is_outside = pick_number(prng, 1, 10) == 1;
+  struct state_machine_transition transition;
+  transition.next_state = pick_number(prng, 0, state_count - 1);
+  if (is_outside != 0) {
+    transition.next_state = (pick_number(prng, 0, 1) == 0) ? -1 : state_count;
+  }
+  transition.action = pick_number(prng, -2, 6);
+  return transition;
+}
+
+/**
  * Write a random table, and only the rules that accept into the list, the last one
  * first.
  *
@@ -113,16 +155,10 @@ static void write_random_table(struct prng *prng, struct state_machine_transitio
   list->rule_count = 0;
   int entry_count = machine->state_count * machine->event_count;
   for (int i = entry_count - 1; i >= 0; i--) {
-    // One next state in ten is outside of the table.
-    int is_outside = (pick_number(prng, 1, 10) == 1);
-    int next_state = pick_number(prng, 0, machine->state_count - 1);
-    if (is_outside != 0) {
-      next_state = (pick_number(prng, 0, 1) == 0) ? -1 : machine->state_count;
-    }
-    struct state_machine_transition transition = {pick_number(prng, -2, 6), next_state};
+    struct state_machine_transition transition = pick_transition(prng, machine->state_count);
     transitions[i] = transition;
     if (transition.action > 0) {
-      struct rule rule = {i / machine->event_count, i % machine->event_count, transition.action, next_state};
+      struct rule rule = {i / machine->event_count, i % machine->event_count, transition.action, transition.next_state};
       list->rules[list->rule_count] = rule;
       list->rule_count++;
     }
@@ -154,18 +190,47 @@ static int follow_rules(const struct rule_list *list, int *state, int event) {
 }
 
 /**
- * Give one table random events, some of them outside of it, and compare each step
- * with the second version. After a refused event, another state is picked.
+ * Take one random event with both versions. It can be outside of the table.
  *
  * @param struct prng *prng
  *   The random numbers.
- * @param size_t *accepted_count
- *   Is made larger by the number of steps that both versions accept.
+ * @param const struct state_machine *machine
+ *   The machine.
+ * @param const struct rule_list *list
+ *   The same machine as a list of rules.
+ * @param int state
+ *   The state.
+ * @param struct step_tally *tally
+ *   What the steps gave so far.
  *
- * @return size_t
- *   The number of steps in which they differ.
+ * @return int
+ *   The state after it. After a refused event, that is any one, also outside of the
+ *   table.
  */
-static size_t compare_one_table(struct prng *prng, size_t *accepted_count) {
+static int compare_step(struct prng *prng, const struct state_machine *machine, const struct rule_list *list, int state, struct step_tally *tally) {
+  int event = pick_number(prng, -1, machine->event_count);
+  int other_state = state;
+  int action = state_machine_step(machine, &state, event);
+  int other_action = follow_rules(list, &other_state, event);
+  if (action != other_action || state != other_state) {
+    tally->difference_count++;
+  }
+  if (other_action == STATE_MACHINE_REFUSED) {
+    return pick_number(prng, -1, machine->state_count);
+  }
+  tally->accepted_count++;
+  return state;
+}
+
+/**
+ * Give one random table random events, one after another.
+ *
+ * @param struct prng *prng
+ *   The random numbers.
+ * @param struct step_tally *tally
+ *   What the steps gave so far.
+ */
+static void compare_table(struct prng *prng, struct step_tally *tally) {
   struct state_machine_transition transitions[MAX_STATE_COUNT * MAX_EVENT_COUNT];
   struct state_machine machine = {.table = &transitions};
   machine.state_count = pick_number(prng, 1, MAX_STATE_COUNT);
@@ -173,35 +238,27 @@ static size_t compare_one_table(struct prng *prng, size_t *accepted_count) {
   struct rule_list list;
   write_random_table(prng, transitions, &machine, &list);
 
-  size_t difference_count = 0;
   int state = 0;
   for (int i = 0; i < STEP_COUNT; i++) {
-    int event = pick_number(prng, -1, machine.event_count);
-    int other_state = state;
-    int action = state_machine_step(&machine, &state, event);
-    int other_action = follow_rules(&list, &other_state, event);
-    difference_count += action != other_action || state != other_state;
-    if (other_action == STATE_MACHINE_REFUSED) {
-      state = pick_number(prng, -1, machine.state_count);
-    } else {
-      (*accepted_count)++;
-    }
+    state = compare_step(prng, &machine, &list, state, tally);
   }
-  return difference_count;
 }
 
 /** {@inheritdoc} */
 int run_random_unit_tests(void) {
-  struct prng prng;
-  prng_seed(&prng, SEED);
-  size_t accepted_count = 0;
-  size_t difference_count = 0;
-  for (int i = 0; i < TABLE_COUNT; i++) {
-    difference_count += compare_one_table(&prng, &accepted_count);
+  struct prng *prng = prng_create(SEED);
+  if (prng == NULL) {
+    return unit_test_report("prng_create()", 0, "there is memory for the random numbers");
   }
+  struct step_tally tally = {0, 0};
+  for (int i = 0; i < TABLE_COUNT; i++) {
+    compare_table(prng, &tally);
+  }
+  prng_destroy(prng);
+  size_t accepted_count = tally.accepted_count;
   size_t refused_count = ((size_t)TABLE_COUNT * STEP_COUNT) - accepted_count;
   printf("Of the steps through %d random tables, %zu are accepted and %zu are refused.\n", TABLE_COUNT, accepted_count, refused_count);
-  int failures = unit_test_report("state_machine_step()", (difference_count == 0), "random tables do the same as a list of rules");
+  int failures = unit_test_report("state_machine_step()", tally.difference_count == 0, "random tables do the same as a list of rules");
   int is_both_sided = accepted_count >= MIN_STEP_COUNT && refused_count >= MIN_STEP_COUNT;
   return failures + unit_test_report("state_machine_step()", is_both_sided, "enough random steps of each kind");
 }

@@ -12,10 +12,10 @@ belongs to the transition.
 
 ## What a state machine is
 
-An order in a shop is new, paid, sent or cancelled: these are its **states**. Somebody pays it, sends
-it or cancels it: these are the **events**. The state decides what an event does. A paid order can be
-sent, and a new one can't. What the program does then, such as printing a label, is the **action**.
-An entry of the table, the action together with the next state, is a **transition**.
+An order in a shop is new, paid, sent or cancelled: these are its **states**. Somebody pays it,
+sends it or cancels it: these are the **events**. The state decides what an event does. A paid order
+can be sent, and a new one can't. What the program does then, such as printing a label, is the
+**action**. An entry of the table, the action together with the next state, is a **transition**.
 
 Parsers, network protocols and the menus of a device work in the same way.
 
@@ -23,8 +23,8 @@ Parsers, network protocols and the menus of a device work in the same way.
 
 - **Take a table** when the answer depends on what happened before, and there are three states or
   more. Every case stands on one screen, and an empty place is easy to see.
-- **Stay with `if`** when there are two states and two events, or when each case needs a condition of
-  its own, such as "only on weekdays".
+- **Stay with `if`** when there are two states and two events, or when each case needs a condition
+  of its own, such as "only on weekdays".
 
 ## Features
 
@@ -36,10 +36,10 @@ Parsers, network protocols and the menus of a device work in the same way.
   and a search of its own. A program that only steps links nothing.
 - **It checks your table:** `state_machine_check()` finds an entry that is missing, a number that is
   wrong, a state that is never reached and one that leads to no end.
-- **It checks your tests:** `state_machine_make_change()` gives you copies of the table with one wrong
-  entry each. When your tests still pass, they don't look at that entry.
-- **One table for many:** a machine holds no state. A thousand orders, or a thousand threads, can use
-  the same one.
+- **It checks your tests:** `state_machine_make_change()` gives you copies of the table with one
+  wrong entry each. When your tests still pass, they don't look at that entry.
+- **One table for many:** a machine holds no state. A thousand orders, or a thousand threads, can
+  use the same one.
 - **No memory and no output:** the library allocates nothing and prints nothing.
 
 ## Standards and papers
@@ -77,8 +77,8 @@ install version 1.0.1:
    ldconfig -p | grep libstatemachine.so
    ```
 
-To put the library into your program instead, link `libstatemachine.a` from the same release. To build
-the library yourself, clone the repository, run `.github/build.sh`, and then
+To put the library into your program instead, link `libstatemachine.a` from the same release. To
+build the library yourself, clone the repository, run `.github/build.sh`, and then
 `sudo .github/build.sh install`, which writes to `/usr/local`, or to the folder in `PREFIX`.
 
 ## Usage
@@ -166,8 +166,8 @@ That isn't possible now.
 
 ### Good to know
 
-- **The state is an `int`,** also when you have an enum for it, because `state_machine_step()` writes
-  the next one into it. State 0 is where a machine starts.
+- **The state is an `int`,** also when you have an enum for it, because `state_machine_step()`
+  writes the next one into it. State 0 is where a machine starts.
 - **Refuse on purpose:** write `STATE_MACHINE_REFUSED` for an event that a state doesn't take. It
   does the same as an entry that is missing, and shows a reader that nobody forgot it.
 - **Give the address of the whole table,** `&transitions`. The compiler takes any address there, so
@@ -176,7 +176,8 @@ That isn't possible now.
   and every later event is then refused. A program that uses the state as an index of its own array,
   such as a list of names, would read outside of that array. `state_machine_check()` finds it.
 - **Look before you step:** `state_machine_find()` gives the entry and changes nothing. It is for a
-  program that has to do something else before it goes on, or that asks which events are possible now.
+  program that has to do something else before it goes on, or that asks which events are possible
+  now.
 
 ### Example: test the table
 
@@ -246,8 +247,8 @@ struct harmless_change {
 };
 
 static const struct harmless_change harmless_changes[] = {
-  {TICKET_NEW, ON_SCAN, ACTION_OPEN_GATE, TICKET_EXPIRED, "a used ticket and an expired one refuse the same"},
-  {TICKET_NEW, ON_MIDNIGHT, ACTION_PUT_AWAY, TICKET_USED, "a used ticket and an expired one refuse the same"},
+  {TICKET_NEW, ON_SCAN, ACTION_OPEN_GATE, TICKET_EXPIRED, "the two ends refuse the same events"},
+  {TICKET_NEW, ON_MIDNIGHT, ACTION_PUT_AWAY, TICKET_USED, "the two ends refuse the same events"},
 };
 
 static int is_harmless(const struct state_machine_change *change) {
@@ -307,7 +308,9 @@ int main(void) {
   }
   int wrong_count = 0;
   for (size_t i = 0; i < change_count; i++) {
-    wrong_count += is_change_right(i) ? 0 : 1;
+    if (!is_change_right(i)) {
+      wrong_count++;
+    }
   }
   printf("%zu changes, %d of them wrong.\n", change_count, wrong_count);
   return (wrong_count == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
@@ -321,10 +324,11 @@ It prints:
 ```
 
 - **A change that nobody can notice** isn't a gap in the tests. Here, two states refuse the same
-  events, so it makes no difference which of them comes next. The list names each one with its reason.
+  events, so it makes no difference which of them comes next. The list names each one with its
+  reason.
 - **The list stays true:** a change that is in it and is noticed fails too.
-- **The ends** are the states in which a run may stop, and the machine names them in `end_states`. One
-  that runs for ever, such as a traffic light, names state 0. The check then says whether it can
+- **The ends** are the states in which a run may stop, and the machine names them in `end_states`.
+  One that runs for ever, such as a traffic light, names state 0. The check then says whether it can
   always get back to its start.
 - **Give the check and the changes memory of their own.** Marks or a room that share memory with the
   machine, its table or its ends are refused: the call would destroy what it reads.
@@ -340,6 +344,12 @@ library:
 gcc -o my_test my_test.c -lstatemachine
 ```
 
+With the static library, the test needs no other file when it runs:
+
+```bash
+gcc -o my_test my_test.c libstatemachine.a
+```
+
 ## API
 
 Each function is described in [`include/state_machine.h`](include/state_machine.h):
@@ -348,12 +358,30 @@ Each function is described in [`include/state_machine.h`](include/state_machine.
 |---|---|
 | `struct state_machine_transition` | an entry of the table: an action, and the next state |
 | `struct state_machine` | the address of a table, the numbers of its states, events and actions, and its ends |
-| `struct state_machine_room` | the memory for a copy of a table |
+| `STATE_MACHINE_REFUSED`, `STATE_MACHINE_MISSING` | the action of an event that is refused on purpose, and of an entry that nobody wrote |
 | `state_machine_step()` | goes to the next state, and gives the action |
 | `state_machine_find()` | gives the entry for a state and an event, or `NULL` when it is refused |
 | `state_machine_check()` | finds the first problem of a table |
+| `struct state_machine_finding`, `enum state_machine_problem` | what it found: the problem, and the state and the event of the place |
 | `state_machine_count_changes()` | says how many wrong copies of a table there are, with one changed entry each |
 | `state_machine_make_change()` | makes one of them |
+| `struct state_machine_room` | the memory for the copy of the table |
+| `struct state_machine_change` | the machine with the changed table, and which entry is changed |
+
+## From version 1 to version 2
+
+`state_machine_step()`, `state_machine_find()` and `state_machine_count_changes()` answer as before.
+The compiler reports the other two:
+
+| Version 1 | Version 2 |
+|---|---|
+| `state_machine_check(machine, end_states, end_count, room, room_size)` | `state_machine_check(machine, marks, mark_count)`; the ends are the fields `end_states` and `end_count` of `struct state_machine` |
+| `state_machine_make_change(machine, number, room, room_count, change)` | `state_machine_make_change(machine, number, &room, change)`, with the entries and their number in a `struct state_machine_room` |
+
+- **Both refuse memory that they would destroy.** Version 1 refused only a room that began where the
+  table begins. With one that began inside the table, the copy was written over the table.
+- **Compile your program again.** A machine has two fields more, so a program that was compiled with
+  the header of version 1 can't use the library of version 2.
 
 ## Contributing
 
