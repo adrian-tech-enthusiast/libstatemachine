@@ -52,7 +52,7 @@ static int has_marks_for_states(const struct state_machine *machine, const unsig
 
 /** {@inheritdoc} */
 struct state_machine_finding state_machine_check(const struct state_machine *machine, unsigned char *marks, size_t mark_count) {
-  struct state_machine_finding finding = {.problem = STATE_MACHINE_NOT_CHECKED, .state = -1, .event = -1};
+  struct state_machine_finding finding = {.problem = STATE_MACHINE_NOT_CHECKED, .state = STATE_MACHINE_NONE, .event = STATE_MACHINE_NONE};
   if (!state_machine_internal_table_is_usable(machine) || !has_right_ends(machine)) {
     return finding;
   }

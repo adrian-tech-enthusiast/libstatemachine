@@ -10,11 +10,7 @@
  */
 
 #include "reach.h"
-
-/**
- * What stands for "no state" in a finding.
- */
-#define NO_STATE (-1)
+#include "table.h"
 
 /**
  * Mark the states that come next after one state.
@@ -116,7 +112,7 @@ static int mark_one_step_backwards(const struct state_machine *machine, unsigned
  *   The marks.
  *
  * @return int
- *   The first one, or NO_STATE when all are marked.
+ *   The first one, or STATE_MACHINE_NONE when all are marked.
  */
 static int find_unmarked_state(const struct state_machine *machine, const unsigned char *marks) {
   for (int state = 0; state < machine->state_count; state++) {
@@ -124,7 +120,7 @@ static int find_unmarked_state(const struct state_machine *machine, const unsign
       return state;
     }
   }
-  return NO_STATE;
+  return STATE_MACHINE_NONE;
 }
 
 /**
@@ -150,7 +146,7 @@ static void clear_marks(const struct state_machine *machine, unsigned char *mark
  *   Room for a byte for each state.
  *
  * @return int
- *   The first one, or NO_STATE when all are reached.
+ *   The first one, or STATE_MACHINE_NONE when all are reached.
  */
 static int find_state_never_reached(const struct state_machine *machine, unsigned char *marks) {
   clear_marks(machine, marks);
@@ -171,7 +167,7 @@ static int find_state_never_reached(const struct state_machine *machine, unsigne
  *   Room for a byte for each state.
  *
  * @return int
- *   The first one, or NO_STATE when each leads to an end.
+ *   The first one, or STATE_MACHINE_NONE when each leads to an end.
  */
 static int find_state_without_end(const struct state_machine *machine, unsigned char *marks) {
   clear_marks(machine, marks);
@@ -188,14 +184,14 @@ static int find_state_without_end(const struct state_machine *machine, unsigned 
 
 /** {@inheritdoc} */
 struct state_machine_finding state_machine_internal_find_state_problem(const struct state_machine *machine, unsigned char *marks) {
-  struct state_machine_finding finding = {.problem = STATE_MACHINE_NO_PROBLEM, .state = NO_STATE, .event = -1};
+  struct state_machine_finding finding = {.problem = STATE_MACHINE_NO_PROBLEM, .state = STATE_MACHINE_NONE, .event = STATE_MACHINE_NONE};
   finding.state = find_state_never_reached(machine, marks);
-  if (finding.state != NO_STATE) {
+  if (finding.state != STATE_MACHINE_NONE) {
     finding.problem = STATE_MACHINE_NEVER_REACHED;
     return finding;
   }
   finding.state = find_state_without_end(machine, marks);
-  if (finding.state != NO_STATE) {
+  if (finding.state != STATE_MACHINE_NONE) {
     finding.problem = STATE_MACHINE_NO_WAY_TO_AN_END;
   }
   return finding;
