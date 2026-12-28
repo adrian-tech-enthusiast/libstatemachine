@@ -10,7 +10,6 @@
  */
 
 #include "reach.h"
-#include "table.h"
 
 /**
  * Mark the states that come next after one state.

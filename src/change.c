@@ -11,9 +11,9 @@
 #include "table.h"
 
 /**
- * A change, by the entry that it is about.
+ * The entry that a change is about, and which of its own changes it is.
  */
-struct entry_change {
+struct chosen_entry {
 
   /**
    * The number of the entry.
@@ -23,17 +23,12 @@ struct entry_change {
   size_t entry;
 
   /**
-   * The number of the change among those of the entry, from 0.
+   * The number of the change among those of the entry, from 0. make_transition() has their
+   * order.
    *
-   * - An entry that accepts: 0 makes it missing. The next last_action - 1 numbers give it
-   *   each other action, and the last state_count - 1 each other next state, both from
-   *   the smallest one up.
-   * - An event that is refused on purpose: the number n gives it the action n + 1, up to
-   *   last_action, and the state stays the same.
-   *
-   * @var size_t number.
+   * @var size_t own_change.
    */
-  size_t number;
+  size_t own_change;
 };
 
 /**
@@ -97,18 +92,18 @@ static int has_right_entries(const struct state_machine *machine) {
  * @param size_t number
  *   The number of the change in the whole table, below the number of all changes.
  *
- * @return struct entry_change
+ * @return struct chosen_entry
  *   The entry, and the number of the change among its own.
  */
-static struct entry_change find_entry_change(const struct state_machine *machine, size_t number) {
-  struct entry_change change = {.entry = 0, .number = number};
-  size_t own_count = count_entry_changes(machine, change.entry);
-  while (change.number >= own_count) {
-    change.number -= own_count;
-    change.entry++;
-    own_count = count_entry_changes(machine, change.entry);
+static struct chosen_entry find_chosen_entry(const struct state_machine *machine, size_t number) {
+  struct chosen_entry chosen = {.entry = 0, .own_change = number};
+  size_t own_count = count_entry_changes(machine, chosen.entry);
+  while (chosen.own_change >= own_count) {
+    chosen.own_change -= own_count;
+    chosen.entry++;
+    own_count = count_entry_changes(machine, chosen.entry);
   }
-  return change;
+  return chosen;
 }
 
 /**
@@ -127,30 +122,39 @@ static int skip_own_number(int number, int own_number) {
 }
 
 /**
- * Change an entry in one way.
+ * Make what an entry says after its change.
+ *
+ * The changes of an entry that accepts have this order:
+ *
+ * - 0: it is missing.
+ * - 1 to last_action - 1: it has each other action, from the smallest one up.
+ * - last_action and above: it goes to each other state, from the smallest one up.
+ *
+ * An event that is refused on purpose gets each action, from 1 up, and the state stays the
+ * same.
  *
  * @param const struct state_machine *machine
  *   The machine, whose entries are right.
- * @param const struct entry_change *change
- *   The change.
+ * @param const struct chosen_entry *chosen
+ *   The entry and its change.
  *
  * @return struct state_machine_transition
  *   The changed entry.
  */
-static struct state_machine_transition change_entry(const struct state_machine *machine, const struct entry_change *change) {
-  struct state_machine_transition transition = state_machine_internal_table_read(machine, change->entry);
+static struct state_machine_transition make_transition(const struct state_machine *machine, const struct chosen_entry *chosen) {
+  struct state_machine_transition transition = state_machine_internal_table_read(machine, chosen->entry);
   size_t last_action = (size_t)machine->last_action;
   if (transition.action == STATE_MACHINE_REFUSED) {
-    struct state_machine_place place = state_machine_internal_table_find_place(machine, change->entry);
-    transition.action = (int)change->number + 1;
+    struct state_machine_internal_place place = state_machine_internal_table_find_place(machine, chosen->entry);
+    transition.action = (int)chosen->own_change + 1;
     transition.next_state = place.state;
-  } else if (change->number == 0) {
+  } else if (chosen->own_change == 0) {
     transition.action = STATE_MACHINE_MISSING;
     transition.next_state = 0;
-  } else if (change->number < last_action) {
-    transition.action = skip_own_number((int)change->number, transition.action);
+  } else if (chosen->own_change < last_action) {
+    transition.action = skip_own_number((int)chosen->own_change, transition.action);
   } else {
-    int number = (int)(change->number - last_action);
+    int number = (int)(chosen->own_change - last_action);
     transition.next_state = skip_own_number(number, transition.next_state);
   }
   return transition;
@@ -165,8 +169,8 @@ static struct state_machine_transition change_entry(const struct state_machine *
  *   The room, or NULL.
  *
  * @return int
- *   1 when it can; otherwise 0, also when it shares memory with the machine, its
- *   table or its ends.
+ *   1 when it can; otherwise 0, also when the copy would be written over the machine, its
+ *   table, its ends or the struct of the room.
  */
 static int room_can_take_table(const struct state_machine *machine, const struct state_machine_room *room) {
   if (room == NULL || room->entries == NULL) {
@@ -176,12 +180,15 @@ static int room_can_take_table(const struct state_machine *machine, const struct
     return 0;
   }
   size_t table_size = state_machine_internal_table_size(machine);
+  if (allocator_blocks_overlap(room->entries, table_size, room, sizeof(*room))) {
+    return 0;
+  }
   return !state_machine_internal_shares_memory(machine, room->entries, table_size);
 }
 
 /**
  * Tell whether a change can be written without destroying the machine, its table, its
- * ends or the copy.
+ * ends, the struct of the room or the copy.
  *
  * @param const struct state_machine *machine
  *   A machine that is usable.
@@ -197,13 +204,16 @@ static int change_can_be_written(const struct state_machine *machine, const stru
   if (change == NULL || state_machine_internal_shares_memory(machine, change, sizeof(*change))) {
     return 0;
   }
+  if (allocator_blocks_overlap(change, sizeof(*change), room, sizeof(*room))) {
+    return 0;
+  }
   size_t table_size = state_machine_internal_table_size(machine);
   return !allocator_blocks_overlap(change, sizeof(*change), room->entries, table_size);
 }
 
 /** {@inheritdoc} */
 size_t state_machine_count_changes(const struct state_machine *machine) {
-  if (!state_machine_internal_table_is_usable(machine) || !changes_fit_into_size(machine) || !has_right_entries(machine)) {
+  if (!state_machine_internal_is_usable(machine) || !changes_fit_into_size(machine) || !has_right_entries(machine)) {
     return 0;
   }
   size_t change_count = 0;
@@ -220,20 +230,16 @@ int state_machine_make_change(const struct state_machine *machine, size_t number
   if (number >= change_count || !room_can_take_table(machine, room) || !change_can_be_written(machine, room, change)) {
     return 1;
   }
-  struct entry_change entry_change = find_entry_change(machine, number);
-  struct state_machine_place place = state_machine_internal_table_find_place(machine, entry_change.entry);
-  struct state_machine_transition changed = change_entry(machine, &entry_change);
-
-  // The struct of the room can itself lie in the entries. The copy then writes over it,
-  // so the address of the entries is read before.
-  struct state_machine_transition *entries = room->entries;
   size_t table_size = state_machine_internal_table_size(machine);
-  memcpy(entries, machine->table, table_size);
-  entries[entry_change.entry] = changed;
+  memcpy(room->entries, machine->table, table_size);
   change->machine = *machine;
-  change->machine.table = entries;
+  change->machine.table = room->entries;
+
+  struct chosen_entry chosen = find_chosen_entry(machine, number);
+  struct state_machine_internal_place place = state_machine_internal_table_find_place(machine, chosen.entry);
   change->state = place.state;
   change->event = place.event;
-  change->transition = changed;
+  change->transition = make_transition(machine, &chosen);
+  room->entries[chosen.entry] = change->transition;
   return 0;
 }

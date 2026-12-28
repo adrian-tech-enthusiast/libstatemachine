@@ -28,12 +28,13 @@ Parsers, network protocols and the menus of a device work in the same way.
 
 ## Features
 
-- **A forgotten entry refuses.** C fills it with zeros. In a table of your own, zeros often mean "do
-  the first action, and go to the first state". Here they refuse the event.
+- **A forgotten entry refuses.** C fills an entry that the initializer of your table leaves out with
+  zeros. In a table of your own, zeros often mean "do the first action, and go to the first state".
+  Here they refuse the event. When your program fills a table entry by entry, set its memory to 0
+  first.
 - **Nothing is read outside of the table,** whatever number comes in as a state or an event.
 - **It costs next to nothing:** the step stands in the header, and the compiler puts it into your
-  loop. A CSV parser took 0.143 to 0.146 seconds for 21 MB with it, and 0.141 to 0.142 with a table
-  and a search of its own. A program that only steps links nothing.
+  loop. A program that only steps links nothing.
 - **It checks your table:** `state_machine_check()` finds an entry that is missing, a number that is
   wrong, a state that is never reached and one that leads to no end.
 - **It checks your tests:** `state_machine_make_change()` gives you copies of the table with one
@@ -190,6 +191,8 @@ That isn't possible now.
 - **Check your table once, in a test.** A next state that is outside of it is taken over as it is,
   and every later event is then refused. A program that uses the state as an index of its own array,
   such as a list of names, would read outside of that array. `state_machine_check()` finds it.
+- **A machine without its table refuses every event,** and gives no other sign. So a program that
+  sets the address later, or takes the machine from somewhere else, looks at `table` itself first.
 - **Look before you step:** `state_machine_find()` gives the entry and changes nothing. It is for a
   program that has to do something else before it goes on, or that asks which events are possible
   now.
@@ -343,11 +346,14 @@ It prints:
   events, so it makes no difference which of them comes next. The list names each one with its
   reason.
 - **The list stays true:** a change that is in it and is noticed fails too.
+- **Keep `state_machine_check()` out of the checks of the changes.** It finds each entry that is
+  missing, so it notices one change of every entry that accepts, and says nothing about your tests.
 - **The ends** are the states in which a run may stop, and the machine names them in `end_states`.
   One that runs for ever, such as a traffic light, names state 0. The check then says whether it can
   always get back to its start.
-- **Give the check and the changes memory of their own.** Marks or a room that share memory with the
-  machine, its table or its ends are refused: the call would destroy what it reads.
+- **Give the check and the changes memory of their own.** Marks, a room or a change that share
+  memory with what the call reads are refused: it would be destroyed. Marks and entries that are
+  more than the machine needs aren't used, so they may lie anywhere.
 - **It takes a moment for a large table:** all changes of a table with 1,000 entries copy it many
   thousand times.
 
@@ -375,6 +381,7 @@ Each function is described in [`include/state_machine.h`](include/state_machine.
 | `struct state_machine_transition` | an entry of the table: an action, and the next state |
 | `struct state_machine` | the address of a table, the numbers of its states, events and actions, and its ends |
 | `STATE_MACHINE_REFUSED`, `STATE_MACHINE_MISSING` | the action of an event that is refused on purpose, and of an entry that nobody wrote |
+| `STATE_MACHINE_NONE` | what a finding gives for the state or the event when there is none |
 | `state_machine_step()` | goes to the next state, and gives the action |
 | `state_machine_find()` | gives the entry for a state and an event, or `NULL` when it is refused |
 | `state_machine_check()` | finds the first problem of a table |
@@ -388,11 +395,11 @@ Each function is described in [`include/state_machine.h`](include/state_machine.
 
 `state_machine_step()` and `state_machine_find()` stand in the header, so that the compiler puts
 them into the loop of a program. The rest is for tests, in five files. `table.c` and `reach.c` need
-none of the others, `memory.c` needs the table, and nothing needs the last two:
+none of the others, `memory.c` needs `table.c`, and nothing needs the last two:
 
 | File | What it does |
 |---|---|
-| `table.c` | reads a table as it is written, and finds the first entry that is wrong by itself |
+| `table.c` | tells whether a machine can be used, reads its table as it is written, and finds the first entry that is wrong by itself |
 | `memory.c` | tells whether a call may write to the memory that the program gives |
 | `reach.c` | walks from state to state: which one is never reached, and which one leads to no end? |
 | `check.c` | `state_machine_check()`: asks the three above, one after the other |

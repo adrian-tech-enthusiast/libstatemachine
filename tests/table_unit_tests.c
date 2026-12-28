@@ -13,7 +13,7 @@
 /**
  * What the checks of the size are about.
  */
-#define USABLE "state_machine_internal_table_is_usable()"
+#define USABLE "state_machine_internal_is_usable()"
 
 /**
  * A table with one state and two events.
@@ -40,7 +40,7 @@ static const struct state_machine_transition transitions[1][2] = {{{1, 0}, {STAT
 static int check_size(int state_count, int event_count, int last_action, int expected, const char *name) {
   // Only the numbers are read, so the table needn't be as large as they say.
   const struct state_machine machine = {.table = &transitions, .state_count = state_count, .event_count = event_count, .last_action = last_action};
-  int is_usable = state_machine_internal_table_is_usable(&machine);
+  int is_usable = state_machine_internal_is_usable(&machine);
   return unit_test_report(USABLE, is_usable == expected, name);
 }
 

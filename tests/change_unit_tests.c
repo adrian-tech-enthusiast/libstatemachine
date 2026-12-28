@@ -473,6 +473,16 @@ static int check_lists(void) {
 }
 
 /**
+ * A change that no call gives: a refusal has to leave each of its fields as it is.
+ */
+static const struct state_machine_change untouched_change = {
+  .machine = {.table = any_entries, .state_count = 99, .event_count = 99, .last_action = 99, .end_states = &any_end, .end_count = 99},
+  .state = 99,
+  .event = 99,
+  .transition = {99, 99},
+};
+
+/**
  * Check a call that is refused: it gives 1, and writes nothing.
  *
  * @param const struct state_machine *machine
@@ -490,15 +500,12 @@ static int check_lists(void) {
 static int check_refusal(const struct state_machine *machine, size_t number, size_t room_count, const char *name) {
   struct state_machine_transition entries[MAX_ENTRY_COUNT];
   struct state_machine_transition entries_before[MAX_ENTRY_COUNT];
-  struct state_machine_change change;
-  struct state_machine_change change_before;
+  struct state_machine_change change = untouched_change;
   memset(entries, 99, sizeof(entries));
   memset(entries_before, 99, sizeof(entries_before));
-  memset(&change, 99, sizeof(change));
-  memset(&change_before, 99, sizeof(change_before));
   const struct state_machine_room room = {.entries = entries, .entry_count = room_count};
   int status = state_machine_make_change(machine, number, &room, &change);
-  int is_untouched = is_same_room(entries, entries_before, MAX_ENTRY_COUNT) && is_same_change(change, change_before);
+  int is_untouched = is_same_room(entries, entries_before, MAX_ENTRY_COUNT) && is_same_change(change, untouched_change);
   return unit_test_report(CHANGE, status == 1 && is_untouched != 0, name);
 }
 
@@ -656,6 +663,48 @@ static int check_shared_rooms(void) {
 }
 
 /**
+ * Check a room with one entry more than the table: the copy leaves it as it is.
+ *
+ * @return int
+ *   0 when the check passed, otherwise 1.
+ */
+static int check_larger_room(void) {
+  struct state_machine_transition entries[SQUARE_COUNT + 1];
+  memset(entries, 99, sizeof(entries));
+  const struct state_machine_transition untouched = entries[SQUARE_COUNT];
+  const struct state_machine machine = {.table = square_table, .state_count = 2, .event_count = 2, .last_action = 2};
+  const struct state_machine_room room = {.entries = entries, .entry_count = SQUARE_COUNT + 1};
+  struct state_machine_change change;
+  int status = state_machine_make_change(&machine, 0, &room, &change);
+  int is_right = status == 0 && is_changed_copy(&machine, entries, &square_changes[0]) && is_same_entry(entries[SQUARE_COUNT], untouched);
+  return unit_test_report(CHANGE, is_right, "a room that is one entry too large keeps its last entry");
+}
+
+/**
+ * Check a room whose unused entries are the table itself, and one whose unused entries take
+ * the change. No call writes to them, so both are taken.
+ *
+ * @return int
+ *   The number of checks that failed.
+ */
+static int check_unused_entries(void) {
+  _Alignas(max_align_t) struct state_machine_transition entries[SQUARE_COUNT + (sizeof(struct state_machine_change) / sizeof(struct state_machine_transition))];
+  const struct state_machine_room room = {.entries = entries, .entry_count = sizeof(entries) / sizeof(entries[0])};
+  struct state_machine machine = {.table = &entries[SQUARE_COUNT], .state_count = 2, .event_count = 2, .last_action = 2};
+  memcpy(&entries[SQUARE_COUNT], square_table, sizeof(square_table));
+  struct state_machine_change change;
+  int status = state_machine_make_change(&machine, 0, &room, &change);
+  int is_right = status == 0 && is_changed_copy(&machine, entries, &square_changes[0]) && is_same_room(&entries[SQUARE_COUNT], square_table, SQUARE_COUNT);
+  int failures = unit_test_report(CHANGE, is_right, "the unused entries of a room may be the table");
+
+  machine.table = square_table;
+  void *place = &entries[SQUARE_COUNT];
+  status = state_machine_make_change(&machine, 0, &room, place);
+  is_right = status == 0 && is_changed_copy(&machine, entries, &square_changes[0]);
+  return failures + unit_test_report(CHANGE, is_right, "the unused entries of a room may take the change");
+}
+
+/**
  * How many entries the row below has: they take more bytes than a change, so one can lie
  * inside.
  */
@@ -685,43 +734,68 @@ static int check_shared_changes(void) {
 }
 
 /**
- * Where the room lies in its block: entries are on both sides of it, for more than one
- * change.
+ * The entries before the table, between the table and the room, and behind the room: a
+ * change fits into each of these gaps.
  */
-#define ROOM_START 10
+#define GAP_COUNT 10
 
 /**
- * The entries of the block around the room.
+ * Where the table lies in the block.
  */
-#define BLOCK_COUNT (ROOM_START + SQUARE_COUNT + 10)
+#define TABLE_START GAP_COUNT
 
 /**
- * Make a change that is written to one place of a block, with the room in its middle.
+ * Where the room lies in the block.
+ */
+#define ROOM_START (TABLE_START + SQUARE_COUNT + GAP_COUNT)
+
+/**
+ * The entries of the block.
+ */
+#define BLOCK_COUNT (ROOM_START + SQUARE_COUNT + GAP_COUNT)
+
+/**
+ * Tell whether a change shares no byte with a table of four entries.
+ *
+ * @param size_t start
+ *   The first byte of the change in its block.
+ * @param size_t first_entry
+ *   The first of the four entries in the same block.
+ *
+ * @return int
+ *   1 when it shares none; otherwise 0.
+ */
+static int is_apart(size_t start, size_t first_entry) {
+  size_t table_start = first_entry * sizeof(struct state_machine_transition);
+  size_t table_end = table_start + sizeof(square_table);
+  return start + sizeof(struct state_machine_change) <= table_start || start >= table_end;
+}
+
+/**
+ * Make a change that is written to one place of a block with the table and the room in it.
  *
  * @param size_t start
  *   The first byte of the change, where one may begin.
  *
  * @return int
- *   1 when a change that shares a byte with the room is refused, and any other one is made;
- *   otherwise 0.
+ *   1 when a change that shares a byte with the table or the room is refused, and any other
+ *   one is made; otherwise 0.
  */
 static int is_place_of_change_right(size_t start) {
   _Alignas(max_align_t) struct state_machine_transition block[BLOCK_COUNT] = {{0, 0}};
-  const struct state_machine machine = {.table = square_table, .state_count = 2, .event_count = 2, .last_action = 2};
+  memcpy(&block[TABLE_START], square_table, sizeof(square_table));
+  const struct state_machine machine = {.table = &block[TABLE_START], .state_count = 2, .event_count = 2, .last_action = 2};
   const struct state_machine_room room = {.entries = &block[ROOM_START], .entry_count = SQUARE_COUNT};
   unsigned char *bytes = (unsigned char *)block;
   void *place = &bytes[start];
   int status = state_machine_make_change(&machine, 0, &room, place);
-  size_t room_start = ROOM_START * sizeof(block[0]);
-  size_t room_end = room_start + sizeof(square_table);
-  int is_apart = start + sizeof(struct state_machine_change) <= room_start || start >= room_end;
-  int expected_status = (is_apart != 0) ? 0 : 1;
-  return status == expected_status;
+  int expected_status = (is_apart(start, TABLE_START) && is_apart(start, ROOM_START)) ? 0 : 1;
+  return status == expected_status && is_same_room(&block[TABLE_START], square_table, SQUARE_COUNT);
 }
 
 /**
- * Check a change at each place around the room: before it, over its first entry, over all
- * of it, over its last one and behind it.
+ * Check a change at each place around the table and the room: before each of them, over its
+ * first entry, over all of it, over its last one and behind it.
  *
  * @return int
  *   0 when the check passed, otherwise 1.
@@ -734,7 +808,7 @@ static int check_places_of_change(void) {
       wrong_count++;
     }
   }
-  return unit_test_report(CHANGE, wrong_count == 0, "a change is refused exactly when it shares memory with the room");
+  return unit_test_report(CHANGE, wrong_count == 0, "a change is refused exactly when it shares memory with the table or the room");
 }
 
 /**
@@ -796,21 +870,73 @@ static int check_room_over_machine(void) {
 }
 
 /**
- * Check a room whose struct stands inside its own entries: the copy is written over it.
+ * Make a change with a room whose struct lies at one place around the four entries that the
+ * copy needs.
+ *
+ * @param size_t start
+ *   The entry of the block where the struct begins. The room begins at ROOM_START and goes on
+ *   up to the end of the block.
+ *
+ * @return int
+ *   1 when a struct that shares a byte with the copy is refused and stays as it is, and any
+ *   other one is taken; otherwise 0.
+ */
+static int is_place_of_struct_right(size_t start) {
+  _Alignas(max_align_t) struct state_machine_transition block[BLOCK_COUNT] = {{0, 0}};
+  const struct state_machine_room room = {.entries = &block[ROOM_START], .entry_count = SQUARE_COUNT + GAP_COUNT};
+  memcpy(&block[start], &room, sizeof(room));
+  const struct state_machine machine = {.table = square_table, .state_count = 2, .event_count = 2, .last_action = 2};
+  struct state_machine_change change;
+  const void *place = &block[start];
+  int status = state_machine_make_change(&machine, 0, place, &change);
+  size_t struct_entries = sizeof(room) / sizeof(block[0]);
+  int is_struct_apart = start + struct_entries <= ROOM_START || start >= ROOM_START + SQUARE_COUNT;
+  int expected_status = (is_struct_apart != 0) ? 0 : 1;
+  int difference = memcmp(place, &room, sizeof(room));
+  return status == expected_status && difference == 0;
+}
+
+/**
+ * Check a room whose struct stands before its own entries, inside of those that the copy
+ * needs, and inside of those behind the copy.
  *
  * @return int
  *   0 when the check passed, otherwise 1.
  */
-static int check_room_in_its_entries(void) {
-  _Alignas(max_align_t) struct state_machine_transition entries[SQUARE_COUNT];
+static int check_places_of_struct(void) {
+  int wrong_count = 0;
+  for (size_t start = ROOM_START - 3; start <= ROOM_START + SQUARE_COUNT + 1; start++) {
+    if (!is_place_of_struct_right(start)) {
+      wrong_count++;
+    }
+  }
+  return unit_test_report(CHANGE, wrong_count == 0, "a room is refused exactly when the copy would be written over its struct");
+}
+
+/**
+ * Check a change that ends in the first field of the room's struct, and one that ends right
+ * before it.
+ *
+ * @return int
+ *   The number of checks that failed.
+ */
+static int check_change_beside_struct(void) {
+  _Alignas(max_align_t) unsigned char block[2 * sizeof(struct state_machine_change)];
+  struct state_machine_transition entries[SQUARE_COUNT];
   const struct state_machine_room room = {.entries = entries, .entry_count = SQUARE_COUNT};
-  memcpy(entries, &room, sizeof(room));
-  const void *place = entries;
-  const struct state_machine machine = {square_table, 2, 2, 2, NULL, 0};
-  struct state_machine_change change;
-  int status = state_machine_make_change(&machine, 0, place, &change);
-  int is_right = status == 0 && change.machine.table == entries && is_changed_copy(&machine, entries, &square_changes[0]);
-  return unit_test_report(CHANGE, is_right, "a room that stands inside its own entries");
+  const struct state_machine machine = {.table = square_table, .state_count = 2, .event_count = 2, .last_action = 2};
+  void *change = block;
+  unsigned char *change_end = &block[sizeof(struct state_machine_change)];
+  void *place = change_end - sizeof(room.entries);
+  memcpy(place, &room, sizeof(room));
+  int status = state_machine_make_change(&machine, 0, place, change);
+  int difference = memcmp(place, &room, sizeof(room));
+  int failures = unit_test_report(CHANGE, status == 1 && difference == 0, "a change over the struct of the room is refused");
+  place = change_end;
+  memcpy(place, &room, sizeof(room));
+  status = state_machine_make_change(&machine, 0, place, change);
+  difference = memcmp(place, &room, sizeof(room));
+  return failures + unit_test_report(CHANGE, status == 0 && difference == 0, "a change right before the struct of the room is made");
 }
 
 /**
@@ -905,12 +1031,15 @@ int run_change_unit_tests(void) {
   failures += check_refusals();
   failures += check_missing_places();
   failures += check_shared_rooms();
+  failures += check_larger_room();
+  failures += check_unused_entries();
   failures += check_shared_changes();
   failures += check_places_of_change();
   failures += check_change_of_change();
   failures += check_room_over_ends();
   failures += check_room_over_machine();
-  failures += check_room_in_its_entries();
+  failures += check_places_of_struct();
+  failures += check_change_beside_struct();
   failures += check_largest_action();
   failures += check_forgotten_entry();
   return failures;
