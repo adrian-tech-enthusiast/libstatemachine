@@ -6,6 +6,7 @@
 
 #include <stdint.h>
 #include <string.h>
+#include <allocator.h>
 #include "memory.h"
 #include "table.h"
 
@@ -197,7 +198,7 @@ static int change_can_be_written(const struct state_machine *machine, const stru
     return 0;
   }
   size_t table_size = state_machine_internal_table_size(machine);
-  return !state_machine_internal_blocks_overlap(change, sizeof(*change), room->entries, table_size);
+  return !allocator_blocks_overlap(change, sizeof(*change), room->entries, table_size);
 }
 
 /** {@inheritdoc} */
