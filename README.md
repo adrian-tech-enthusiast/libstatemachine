@@ -12,7 +12,7 @@ belongs to the transition.
 
 ## What a state machine is
 
-An order in a shop is new, paid, sent or cancelled: these are its **states**. Somebody pays it,
+An order in a shop is new, paid, sent or canceled: these are its **states**. Somebody pays it,
 sends it or cancels it: these are the **events**. The state decides what an event does. A paid order
 can be sent, and a new one can't. What the program does then, such as printing a label, is the
 **action**. An entry of the table, the action together with the next state, is a **transition**.
@@ -66,7 +66,7 @@ uses libstatemachine doesn't need it:
 
 | Library | Version | What it does here |
 |---|---|---|
-| [libnum](https://github.com/adrian-tech-enthusiast/libnum#installation) | [1.0.0](https://github.com/adrian-tech-enthusiast/libnum/releases/tag/v1.0.0) or later | the build of liballocator needs it |
+| [libnum](https://github.com/adrian-tech-enthusiast/libnum#installation) | [1.2.0](https://github.com/adrian-tech-enthusiast/libnum/releases/tag/v1.2.0) or later | the build of liballocator needs it |
 
 This library allocates nothing: a program gives the memory for the marks and for the changed table.
 
@@ -103,7 +103,7 @@ build the library yourself, clone the repository, run `.github/build.sh`, and th
 #include <stdio.h>
 #include <state_machine.h>
 
-enum order_state { STATE_NEW, STATE_PAID, STATE_SENT, STATE_CANCELLED, STATE_COUNT };
+enum order_state { STATE_NEW, STATE_PAID, STATE_SENT, STATE_CANCELED, STATE_COUNT };
 enum order_event { ON_PAY, ON_SEND, ON_CANCEL, ON_COUNT };
 
 // The actions start at 1, because 0 is an entry that is missing.
@@ -114,19 +114,19 @@ static const struct state_machine_transition transitions[STATE_COUNT][ON_COUNT] 
   [STATE_NEW] = {
     [ON_PAY] = {ACTION_THANK, STATE_PAID},
     [ON_SEND] = {STATE_MACHINE_REFUSED, 0},
-    [ON_CANCEL] = {ACTION_CLOSE, STATE_CANCELLED},
+    [ON_CANCEL] = {ACTION_CLOSE, STATE_CANCELED},
   },
   [STATE_PAID] = {
     [ON_PAY] = {STATE_MACHINE_REFUSED, 0},
     [ON_SEND] = {ACTION_PRINT_LABEL, STATE_SENT},
-    [ON_CANCEL] = {ACTION_GIVE_BACK_MONEY, STATE_CANCELLED},
+    [ON_CANCEL] = {ACTION_GIVE_BACK_MONEY, STATE_CANCELED},
   },
   [STATE_SENT] = {
     [ON_PAY] = {STATE_MACHINE_REFUSED, 0},
     [ON_SEND] = {STATE_MACHINE_REFUSED, 0},
     [ON_CANCEL] = {STATE_MACHINE_REFUSED, 0},
   },
-  [STATE_CANCELLED] = {
+  [STATE_CANCELED] = {
     [ON_PAY] = {STATE_MACHINE_REFUSED, 0},
     [ON_SEND] = {STATE_MACHINE_REFUSED, 0},
     [ON_CANCEL] = {STATE_MACHINE_REFUSED, 0},

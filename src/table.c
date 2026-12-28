@@ -79,7 +79,7 @@ static enum state_machine_problem find_entry_problem(const struct state_machine 
 
 /** {@inheritdoc} */
 struct state_machine_finding state_machine_internal_table_find_problem(const struct state_machine *machine) {
-  struct state_machine_finding finding = {.problem = STATE_MACHINE_NO_PROBLEM, .state = -1, .event = -1};
+  struct state_machine_finding finding = {.problem = STATE_MACHINE_NO_PROBLEM, .state = STATE_MACHINE_NONE, .event = STATE_MACHINE_NONE};
   size_t entry_count = state_machine_internal_table_count_entries(machine);
   for (size_t entry = 0; entry < entry_count; entry++) {
     struct state_machine_transition transition = state_machine_internal_table_read(machine, entry);

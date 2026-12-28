@@ -9,6 +9,11 @@
 #include "../include/state_machine.h"
 
 /**
+ * What a finding has in place of a state or an event when there is none.
+ */
+#define STATE_MACHINE_NONE (-1)
+
+/**
  * The place of an entry in its table.
  */
 struct state_machine_place {
