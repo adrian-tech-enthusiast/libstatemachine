@@ -66,7 +66,7 @@ uses libstatemachine doesn't need it:
 
 | Library | Version | What it does here |
 |---|---|---|
-| [libnum](https://github.com/adrian-tech-enthusiast/libnum#installation) | [1.2.0](https://github.com/adrian-tech-enthusiast/libnum/releases/tag/v1.2.0) or later | the build of liballocator needs it |
+| [libnum](https://github.com/adrian-tech-enthusiast/libnum#installation) | [1.4.0](https://github.com/adrian-tech-enthusiast/libnum/releases/tag/v1.4.0) or later | the build of liballocator needs it |
 
 This library allocates nothing: a program gives the memory for the marks and for the changed table.
 
@@ -270,7 +270,7 @@ static int is_harmless(const struct state_machine_change *change) {
   for (size_t i = 0; i < sizeof(harmless_changes) / sizeof(harmless_changes[0]); i++) {
     const struct harmless_change *harmless = &harmless_changes[i];
     int is_same_entry = harmless->state == change->state && harmless->event == change->event;
-    int is_same_action = harmless->action == change->transition.action;
+    int is_same_action = (harmless->action == change->transition.action);
     if (is_same_entry && is_same_action && harmless->next_state == change->transition.next_state) {
       return 1;
     }

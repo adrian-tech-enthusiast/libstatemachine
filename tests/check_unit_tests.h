@@ -2,6 +2,7 @@
  * @file check_unit_tests.h
  * @brief The tests of the check.
  */
+
 #ifndef CHECK_UNIT_TESTS_H
 #define CHECK_UNIT_TESTS_H
 

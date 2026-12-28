@@ -128,7 +128,7 @@ struct step_tally {
  *   The entry.
  */
 static struct state_machine_transition pick_transition(struct prng *prng, int state_count) {
-  int is_outside = pick_number(prng, 1, 10) == 1;
+  int is_outside = (pick_number(prng, 1, 10) == 1);
   struct state_machine_transition transition;
   transition.next_state = pick_number(prng, 0, state_count - 1);
   if (is_outside != 0) {

@@ -2,6 +2,7 @@
  * @file memory.h
  * @brief What check.c and change.c ask before they write to memory of the program.
  */
+
 #ifndef MEMORY_H
 #define MEMORY_H
 
