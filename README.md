@@ -103,11 +103,11 @@ build the library yourself, clone the repository, run `.github/build.sh`, and th
 #include <stdio.h>
 #include <state_machine.h>
 
-enum order_state { STATE_NEW, STATE_PAID, STATE_SENT, STATE_CANCELED, STATE_COUNT };
-enum order_event { ON_PAY, ON_SEND, ON_CANCEL, ON_COUNT };
+enum order_state {STATE_NEW, STATE_PAID, STATE_SENT, STATE_CANCELED, STATE_COUNT};
+enum order_event {ON_PAY, ON_SEND, ON_CANCEL, ON_COUNT};
 
 // The actions start at 1, because 0 is an entry that is missing.
-enum order_action { ACTION_THANK = 1, ACTION_PRINT_LABEL, ACTION_GIVE_BACK_MONEY, ACTION_CLOSE };
+enum order_action {ACTION_THANK = 1, ACTION_PRINT_LABEL, ACTION_GIVE_BACK_MONEY, ACTION_CLOSE};
 
 // What each state does with each event.
 static const struct state_machine_transition transitions[STATE_COUNT][ON_COUNT] = {
@@ -136,7 +136,7 @@ static const struct state_machine_transition transitions[STATE_COUNT][ON_COUNT] 
 static const struct state_machine order_machine = {
   .table = &transitions,
   .state_count = STATE_COUNT,
-  .event_count = ON_COUNT
+  .event_count = ON_COUNT,
 };
 
 static void take_event(int *state, int event) {
@@ -171,7 +171,7 @@ int main(void) {
 
 It prints:
 
-```
+```text
 That isn't possible now.
 Thank you for your payment.
 The label is printed.
@@ -205,9 +205,9 @@ machine is a ticket for a concert.
 #include <stdlib.h>
 #include <state_machine.h>
 
-enum ticket_state { TICKET_NEW, TICKET_USED, TICKET_EXPIRED, TICKET_STATE_COUNT };
-enum ticket_event { ON_SCAN, ON_MIDNIGHT, ON_COUNT };
-enum ticket_action { ACTION_OPEN_GATE = 1, ACTION_PUT_AWAY };
+enum ticket_state {TICKET_NEW, TICKET_USED, TICKET_EXPIRED, TICKET_STATE_COUNT};
+enum ticket_event {ON_SCAN, ON_MIDNIGHT, ON_COUNT};
+enum ticket_action {ACTION_OPEN_GATE = 1, ACTION_PUT_AWAY};
 
 static const struct state_machine_transition transitions[TICKET_STATE_COUNT][ON_COUNT] = {
   [TICKET_NEW] = {
@@ -232,7 +232,7 @@ static const struct state_machine ticket_machine = {
   .event_count = ON_COUNT,
   .last_action = ACTION_PUT_AWAY,
   .end_states = end_states,
-  .end_count = 2
+  .end_count = 2,
 };
 
 // Your own checks: what a user sees after some events. They take the machine as an argument, so
@@ -271,7 +271,8 @@ static int is_harmless(const struct state_machine_change *change) {
     const struct harmless_change *harmless = &harmless_changes[i];
     int is_same_entry = harmless->state == change->state && harmless->event == change->event;
     int is_same_action = (harmless->action == change->transition.action);
-    if (is_same_entry && is_same_action && harmless->next_state == change->transition.next_state) {
+    int is_same_end = (harmless->next_state == change->transition.next_state);
+    if (is_same_entry != 0 && is_same_action != 0 && is_same_end != 0) {
       return 1;
     }
   }
@@ -292,7 +293,7 @@ static int is_table_right(void) {
 // Make one entry wrong. The checks have to notice it, unless it makes no difference.
 static int is_change_right(size_t number) {
   struct state_machine_transition entries[TICKET_STATE_COUNT * ON_COUNT];
-  const struct state_machine_room room = {entries, TICKET_STATE_COUNT * ON_COUNT};
+  const struct state_machine_room room = {.entries = entries, .entry_count = TICKET_STATE_COUNT * ON_COUNT};
   struct state_machine_change change;
   if (state_machine_make_change(&ticket_machine, number, &room, &change) != 0) {
     printf("Change %zu can't be made.\n", number);
@@ -302,7 +303,7 @@ static int is_change_right(size_t number) {
   if (is_unnoticed == is_harmless(&change)) {
     return 1;
   }
-  const char *what = is_unnoticed ? "isn't noticed" : "is in the list, but it is noticed";
+  const char *what = (is_unnoticed != 0) ? "isn't noticed" : "is in the list, but it is noticed";
   printf("State %d, event %d, changed to ", change.state, change.event);
   printf("action %d and state %d: ", change.transition.action, change.transition.next_state);
   printf("it %s.\n", what);
@@ -334,7 +335,7 @@ int main(void) {
 
 It prints:
 
-```
+```text
 16 changes, 0 of them wrong.
 ```
 
