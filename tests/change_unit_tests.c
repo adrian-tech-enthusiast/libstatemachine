@@ -685,6 +685,59 @@ static int check_shared_changes(void) {
 }
 
 /**
+ * Where the room lies in its block: entries are on both sides of it, for more than one
+ * change.
+ */
+#define ROOM_START 10
+
+/**
+ * The entries of the block around the room.
+ */
+#define BLOCK_COUNT (ROOM_START + SQUARE_COUNT + 10)
+
+/**
+ * Make a change that is written to one place of a block, with the room in its middle.
+ *
+ * @param size_t start
+ *   The first byte of the change, where one may begin.
+ *
+ * @return int
+ *   1 when a change that shares a byte with the room is refused, and any other one is made;
+ *   otherwise 0.
+ */
+static int is_place_of_change_right(size_t start) {
+  _Alignas(max_align_t) struct state_machine_transition block[BLOCK_COUNT] = {{0, 0}};
+  const struct state_machine machine = {.table = square_table, .state_count = 2, .event_count = 2, .last_action = 2};
+  const struct state_machine_room room = {.entries = &block[ROOM_START], .entry_count = SQUARE_COUNT};
+  unsigned char *bytes = (unsigned char *)block;
+  void *place = &bytes[start];
+  int status = state_machine_make_change(&machine, 0, &room, place);
+  size_t room_start = ROOM_START * sizeof(block[0]);
+  size_t room_end = room_start + sizeof(square_table);
+  int is_apart = start + sizeof(struct state_machine_change) <= room_start || start >= room_end;
+  int expected_status = (is_apart != 0) ? 0 : 1;
+  return status == expected_status;
+}
+
+/**
+ * Check a change at each place around the room: before it, over its first entry, over all
+ * of it, over its last one and behind it.
+ *
+ * @return int
+ *   0 when the check passed, otherwise 1.
+ */
+static int check_places_of_change(void) {
+  int wrong_count = 0;
+  size_t last_start = (BLOCK_COUNT * sizeof(struct state_machine_transition)) - sizeof(struct state_machine_change);
+  for (size_t start = 0; start <= last_start; start += _Alignof(struct state_machine_change)) {
+    if (!is_place_of_change_right(start)) {
+      wrong_count++;
+    }
+  }
+  return unit_test_report(CHANGE, wrong_count == 0, "a change is refused exactly when it shares memory with the room");
+}
+
+/**
  * Check a second change that would be written over the machine that it starts from.
  *
  * @return int
@@ -853,6 +906,7 @@ int run_change_unit_tests(void) {
   failures += check_missing_places();
   failures += check_shared_rooms();
   failures += check_shared_changes();
+  failures += check_places_of_change();
   failures += check_change_of_change();
   failures += check_room_over_ends();
   failures += check_room_over_machine();
