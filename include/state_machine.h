@@ -6,8 +6,8 @@
  * The program writes the table and does what each action says. The library finds
  * the entry, and knows the states, the events and the actions as numbers only.
  *
- * - **What the table doesn't allow is refused.** C fills an entry that somebody
- *   forgot with zeros, and zeros refuse.
+ * - **What the table doesn't allow is refused.** C fills an entry that the initializer
+ *   of a table leaves out with zeros, and zeros refuse.
  * - **A machine holds no state.** The state is a variable of the program. So a
  *   machine can be const, and many runs and threads can share it.
  * - **Nothing is allocated, and nothing is printed.**
@@ -29,8 +29,11 @@
 #include <stddef.h>
 
 /**
- * The action of an entry that the table doesn't have, which refuses the event. C
- * gives it to each entry that nobody wrote.
+ * The action of an entry that the table doesn't have, which refuses the event.
+ *
+ * It is 0, so C gives it to each entry that the initializer of a table leaves out, and to
+ * every entry of a table with static storage that has no initializer. Other memory holds
+ * anything at first: a program that fills its table there sets the memory to 0 before.
  */
 #define STATE_MACHINE_MISSING 0
 
@@ -38,6 +41,11 @@
  * The action of an event that is refused on purpose.
  */
 #define STATE_MACHINE_REFUSED (-1)
+
+/**
+ * What a finding has in place of a state or an event when there is none.
+ */
+#define STATE_MACHINE_NONE (-1)
 
 /**
  * An entry of the table: what a state does with an event.
@@ -133,7 +141,7 @@ enum state_machine_problem {
   STATE_MACHINE_NO_PROBLEM = 0,
 
   /**
-   * An argument is wrong, so nothing was looked at.
+   * An argument is wrong, so nothing was looked at. state_machine_check() names each cause.
    */
   STATE_MACHINE_NOT_CHECKED = 1,
 
@@ -177,14 +185,14 @@ struct state_machine_finding {
   enum state_machine_problem problem;
 
   /**
-   * The state it is about, or -1 when there is none.
+   * The state it is about, or STATE_MACHINE_NONE.
    *
    * @var int state.
    */
   int state;
 
   /**
-   * The event it is about, or -1 when there is none or the whole state is meant.
+   * The event it is about, or STATE_MACHINE_NONE, also when the whole state is meant.
    *
    * @var int event.
    */
@@ -197,7 +205,8 @@ struct state_machine_finding {
 struct state_machine_room {
 
   /**
-   * The entries. A copy goes into the first state_count * event_count of them.
+   * The entries. A copy goes into the first state_count * event_count of them, and the
+   * others stay as they are.
    *
    * @var struct state_machine_transition *entries.
    */
@@ -319,21 +328,23 @@ static inline int state_machine_step(const struct state_machine *machine, int *s
  * Check a table: every entry, whether state 0 leads to each state, and whether each
  * state leads to an end. It is for a program's tests, and stops at the first problem.
  *
- * The entries come first, state by state and event by event. Then come the states
- * that are never reached, and then those without a way to an end.
+ * The entries come first, state by state and event by event, and in each of them the
+ * action before the next state. Then come the states that are never reached, and then
+ * those without a way to an end.
  *
  * @param const struct state_machine *machine
  *   The machine, with its last_action and its end_states.
  * @param unsigned char *marks
  *   Room for one mark per state, which the function writes to.
  * @param size_t mark_count
- *   How many marks fit, at least state_count.
+ *   How many marks fit, at least state_count. The function uses only the first
+ *   state_count of them.
  *
  * @return struct state_machine_finding
  *   The first problem, or STATE_MACHINE_NO_PROBLEM. STATE_MACHINE_NOT_CHECKED when a
- *   pointer is NULL, a number of the machine is below 1, an end is outside of the
- *   table, there are too few marks, or they share memory with the machine, its
- *   table or its ends.
+ *   pointer is NULL, a number of the machine is below 1, a size_t can't hold the bytes
+ *   of the table, an end is outside of the table, there are too few marks, or the marks
+ *   that it uses share memory with the machine, its table or its ends.
  */
 struct state_machine_finding state_machine_check(const struct state_machine *machine, unsigned char *marks, size_t mark_count);
 
@@ -379,9 +390,10 @@ size_t state_machine_count_changes(const struct state_machine *machine);
  *
  * @return int
  *   0 on success. 1 when a pointer is NULL, the number is too large, the room is too
- *   small, or the table has no changes. Also 1 when the room or the change shares
- *   memory with the machine, its table, its ends or the other one: it would destroy
- *   that. After a 1 nothing is written.
+ *   small, or the table has no changes. Also 1 when the call would destroy something: when
+ *   the copy or the change shares memory with the machine, its table, its ends, the struct
+ *   of the room or the other one. The entries of the room behind the copy may lie anywhere.
+ *   After a 1 nothing is written.
  */
 int state_machine_make_change(const struct state_machine *machine, size_t number, const struct state_machine_room *room, struct state_machine_change *change);
 

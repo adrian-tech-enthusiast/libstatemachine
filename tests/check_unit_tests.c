@@ -118,6 +118,7 @@ static const struct check_case problem_cases[] = {
   {"a state without a way to an end", {{{1, 1}, {1, 2}}, {{2, 1}, REFUSED}, {REFUSED, REFUSED}}, {2, 0}, 1, {STATE_MACHINE_NO_WAY_TO_AN_END, 1, -1}},
   {"an end that leads on to another state", {{{1, 0}, {1, 1}}, {{2, 2}, REFUSED}, {{1, 1}, REFUSED}}, {2, 0}, 1, {STATE_MACHINE_NO_PROBLEM, -1, -1}},
   {"a machine that can't get back to its start", {{{1, 1}, REFUSED}, {{2, 2}, {1, 0}}, {{1, 2}, REFUSED}}, {0, 0}, 1, {STATE_MACHINE_NO_WAY_TO_AN_END, 2, -1}},
+  {"a wrong action comes before a wrong next state", {{{1, 1}, REFUSED}, {{3, 3}, {1, 0}}, {REFUSED, REFUSED}}, {2, 0}, 1, {STATE_MACHINE_ACTION_OUTSIDE, 1, 0}},
   {"two wrong entries: the first one counts", {{{1, 1}, REFUSED}, {{2, 3}, {0, 0}}, {{3, 0}, REFUSED}}, {2, 0}, 1, {STATE_MACHINE_NEXT_STATE_OUTSIDE, 1, 0}},
   {"an entry comes before a state", {{{1, 2}, REFUSED}, {{2, 2}, {1, 0}}, {REFUSED, {0, 0}}}, {2, 0}, 1, {STATE_MACHINE_ENTRY_MISSING, 2, 1}},
   {"never reached comes before no way to an end", {{{1, 1}, REFUSED}, {{2, 1}, REFUSED}, {REFUSED, REFUSED}}, {2, 0}, 1, {STATE_MACHINE_NEVER_REACHED, 2, -1}},
@@ -325,6 +326,10 @@ static int check_marks_around_table(void) {
   failures += check_marks_at(&machine, table_end, STATE_MACHINE_NO_PROBLEM, "marks right behind the table");
   failures += check_marks_at(&machine, table_start - STATE_COUNT + 1, STATE_MACHINE_NOT_CHECKED, "marks that end in the first byte of the table");
   failures += check_marks_at(&machine, table_end - 1, STATE_MACHINE_NOT_CHECKED, "marks that begin in the last byte of the table");
+
+  // The three marks before the table are used, and the others are the table itself.
+  struct state_machine_finding finding = state_machine_check(&machine, table_start - STATE_COUNT, STATE_COUNT + sizeof(right_transitions));
+  failures += unit_test_report(SUBJECT, finding.problem == STATE_MACHINE_NO_PROBLEM, "marks whose unused end is the table");
   int difference = memcmp(&room[1], right_transitions, sizeof(right_transitions));
   return failures + unit_test_report(SUBJECT, difference == 0, "the table is as it was");
 }

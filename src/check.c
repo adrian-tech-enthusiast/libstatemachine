@@ -30,7 +30,7 @@ static int has_right_ends(const struct state_machine *machine) {
 }
 
 /**
- * Tell whether there is a mark for each state, outside of the machine and its table.
+ * Tell whether there is a mark for each state, outside of the machine, its table and its ends.
  *
  * @param const struct state_machine *machine
  *   A machine that is usable.
@@ -53,7 +53,7 @@ static int has_marks_for_states(const struct state_machine *machine, const unsig
 /** {@inheritdoc} */
 struct state_machine_finding state_machine_check(const struct state_machine *machine, unsigned char *marks, size_t mark_count) {
   struct state_machine_finding finding = {.problem = STATE_MACHINE_NOT_CHECKED, .state = STATE_MACHINE_NONE, .event = STATE_MACHINE_NONE};
-  if (!state_machine_internal_table_is_usable(machine) || !has_right_ends(machine)) {
+  if (!state_machine_internal_is_usable(machine) || !has_right_ends(machine)) {
     return finding;
   }
   if (!has_marks_for_states(machine, marks, mark_count)) {

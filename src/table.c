@@ -1,15 +1,14 @@
 /**
  * @file table.c
  * @brief Read a table as it is written, and find the first entry that is wrong by
- *   itself. All other files ask this one, and it asks none of them.
+ *   itself. memory.c, check.c and change.c ask this file, and it asks none of them.
  */
 
 #include <stdint.h>
-#include <string.h>
 #include "table.h"
 
 /** {@inheritdoc} */
-int state_machine_internal_table_is_usable(const struct state_machine *machine) {
+int state_machine_internal_is_usable(const struct state_machine *machine) {
   if (machine == NULL || machine->table == NULL) {
     return 0;
   }
@@ -36,18 +35,19 @@ int state_machine_internal_table_has_state(const struct state_machine *machine, 
 }
 
 /** {@inheritdoc} */
-struct state_machine_place state_machine_internal_table_find_place(const struct state_machine *machine, size_t entry) {
+struct state_machine_internal_place state_machine_internal_table_find_place(const struct state_machine *machine, size_t entry) {
   size_t event_count = (size_t)machine->event_count;
-  struct state_machine_place place = {.state = (int)(entry / event_count), .event = (int)(entry % event_count)};
+  struct state_machine_internal_place place = {.state = (int)(entry / event_count), .event = (int)(entry % event_count)};
   return place;
 }
 
 /** {@inheritdoc} */
 struct state_machine_transition state_machine_internal_table_read(const struct state_machine *machine, size_t entry) {
-  struct state_machine_transition transition;
+  // The place is counted in bytes, for the reason that state_machine_find() gives.
   const unsigned char *bytes = machine->table;
-  memcpy(&transition, bytes + (entry * sizeof(transition)), sizeof(transition));
-  return transition;
+  const void *place = bytes + (entry * sizeof(struct state_machine_transition));
+  const struct state_machine_transition *transition = place;
+  return *transition;
 }
 
 /**
@@ -85,7 +85,7 @@ struct state_machine_finding state_machine_internal_table_find_problem(const str
     struct state_machine_transition transition = state_machine_internal_table_read(machine, entry);
     finding.problem = find_entry_problem(machine, transition);
     if (finding.problem != STATE_MACHINE_NO_PROBLEM) {
-      struct state_machine_place place = state_machine_internal_table_find_place(machine, entry);
+      struct state_machine_internal_place place = state_machine_internal_table_find_place(machine, entry);
       finding.state = place.state;
       finding.event = place.event;
       return finding;
