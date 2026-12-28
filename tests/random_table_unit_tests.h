@@ -2,6 +2,7 @@
  * @file random_table_unit_tests.h
  * @brief The tests of the check and the changes with random tables.
  */
+
 #ifndef RANDOM_TABLE_UNIT_TESTS_H
 #define RANDOM_TABLE_UNIT_TESTS_H
 

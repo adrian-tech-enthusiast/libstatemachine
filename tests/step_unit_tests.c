@@ -31,7 +31,7 @@ enum door_state {
   DOOR_CLOSED,
   DOOR_OPEN,
   DOOR_LOCKED,
-  DOOR_STATE_COUNT
+  DOOR_STATE_COUNT,
 };
 
 /**
@@ -40,7 +40,7 @@ enum door_state {
 enum door_event {
   DOOR_PUSH,
   DOOR_TURN_KEY,
-  DOOR_EVENT_COUNT
+  DOOR_EVENT_COUNT,
 };
 
 /**
@@ -48,7 +48,7 @@ enum door_event {
  */
 enum door_action {
   DOOR_SWING = 1,
-  DOOR_CLICK
+  DOOR_CLICK,
 };
 
 /**
@@ -75,7 +75,7 @@ static const struct state_machine_transition door_transitions[DOOR_STATE_COUNT][
 static const struct state_machine door = {
   .table = &door_transitions,
   .state_count = DOOR_STATE_COUNT,
-  .event_count = DOOR_EVENT_COUNT
+  .event_count = DOOR_EVENT_COUNT,
 };
 
 /**
@@ -136,7 +136,7 @@ static int check_step(const struct state_machine *machine, const struct step_cas
   int failures = unit_test_report(STEP, action == step->expected_action && state == step->expected_state, step->name);
 
   const struct state_machine_transition *transition = state_machine_find(machine, step->state, step->event);
-  int is_right = transition == NULL;
+  int is_right = (transition == NULL);
   if (step->expected_action > 0) {
     is_right = transition != NULL && transition->action == step->expected_action && transition->next_state == step->expected_state;
   }

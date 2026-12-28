@@ -183,7 +183,7 @@ static void fill_machine(struct prng *prng, struct random_machine *random) {
   random->end_states[1] = pick_number(prng, 0, machine->state_count - 1);
 
   random->entry_count = machine->state_count * machine->event_count;
-  int is_any = pick_number(prng, 1, 3) == 1;
+  int is_any = (pick_number(prng, 1, 3) == 1);
   for (int i = 0; i < random->entry_count; i++) {
     random->transitions[i] = (is_any != 0) ? pick_any_entry(prng, machine) : pick_right_entry(prng, machine);
   }
@@ -348,6 +348,7 @@ static int is_change(const struct random_machine *random, int entry, int action,
   if (action == STATE_MACHINE_MISSING) {
     return next_state == 0;
   }
+
   // Exactly one of the two is another one.
   return (action != transition.action) != (next_state != transition.next_state);
 }
@@ -369,7 +370,7 @@ static int differs_only_at(const struct random_machine *random, const struct sta
   for (int i = 0; i < random->entry_count; i++) {
     struct state_machine_transition before = random->transitions[i];
     int is_different = entries[i].action != before.action || entries[i].next_state != before.next_state;
-    int is_changed = i == changed_entry;
+    int is_changed = (i == changed_entry);
     if (is_different != is_changed) {
       return 0;
     }
@@ -404,7 +405,7 @@ static int mark_change(const struct random_machine *random, size_t number, struc
     return 0;
   }
   unsigned char *mark = &made->marks[entry][entries[entry].action][entries[entry].next_state];
-  int is_new = *mark == 0;
+  int is_new = (*mark == 0);
   *mark = 1;
   return is_new;
 }

@@ -2,6 +2,7 @@
  * @file step_unit_tests.h
  * @brief The tests of the search and the step.
  */
+
 #ifndef STEP_UNIT_TESTS_H
 #define STEP_UNIT_TESTS_H
 

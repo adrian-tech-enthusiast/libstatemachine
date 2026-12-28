@@ -3,6 +3,7 @@
  * @brief Picks random numbers for the tests.
  */
 
+#include <stdint.h>
 #include "random_numbers.h"
 
 /** {@inheritdoc} */

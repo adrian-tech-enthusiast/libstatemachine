@@ -22,6 +22,7 @@
  *   for Synthesizing Sequential Circuits", 1955: the state and the event together
  *   give the output, which is the action here, and the next state.
  */
+
 #ifndef STATE_MACHINE_H
 #define STATE_MACHINE_H
 
@@ -160,7 +161,7 @@ enum state_machine_problem {
   /**
    * No events lead from this state to an end.
    */
-  STATE_MACHINE_NO_WAY_TO_AN_END = 6
+  STATE_MACHINE_NO_WAY_TO_AN_END = 6,
 };
 
 /**

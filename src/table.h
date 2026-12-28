@@ -3,6 +3,7 @@
  * @brief What the other files ask a table: its size, its states, its entries as they are
  *   written, also those that refuse, and the first one that is wrong by itself.
  */
+
 #ifndef TABLE_H
 #define TABLE_H
 
