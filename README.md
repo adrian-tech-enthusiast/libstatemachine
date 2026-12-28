@@ -59,7 +59,7 @@ that calls the checks needs this library first:
 
 | Library | Version | What it does here |
 |---|---|---|
-| [liballocator](https://github.com/adrian-tech-enthusiast/liballocator#installation) | [3.1.0](https://github.com/adrian-tech-enthusiast/liballocator/releases/tag/v3.1.0) or later | tells whether a call would write over the machine that it reads |
+| [liballocator](https://github.com/adrian-tech-enthusiast/liballocator#installation) | [3.2.0](https://github.com/adrian-tech-enthusiast/liballocator/releases/tag/v3.2.0) or later | tells whether a call would write over the machine that it reads |
 
 The build also needs this one, which is only a header. `.github/build.sh` fetches it. A program that
 uses libstatemachine doesn't need it:
