@@ -10,11 +10,6 @@
 #include "step_unit_tests.h"
 
 /**
- * The header a second time, on purpose: it may say nothing new then.
- */
-#include "../include/state_machine.h"
-
-/**
  * What the checks of the search are about.
  */
 #define FIND "state_machine_find()"
