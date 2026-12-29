@@ -60,14 +60,14 @@ that calls the checks needs this library first:
 
 | Library | Version | What it does here |
 |---|---|---|
-| [liballocator](https://github.com/adrian-tech-enthusiast/liballocator#installation) | [3.2.1](https://github.com/adrian-tech-enthusiast/liballocator/releases/tag/v3.2.1) or later | tells whether a call would write over the machine that it reads |
+| [liballocator](https://github.com/adrian-tech-enthusiast/liballocator#installation) | [3.2.3](https://github.com/adrian-tech-enthusiast/liballocator/releases/tag/v3.2.3) or later | tells whether a call would write over the machine that it reads |
 
 The build also needs this one, which is only a header. `.github/build.sh` fetches it. A program that
 uses libstatemachine doesn't need it:
 
 | Library | Version | What it does here |
 |---|---|---|
-| [libnum](https://github.com/adrian-tech-enthusiast/libnum#installation) | [1.5.0](https://github.com/adrian-tech-enthusiast/libnum/releases/tag/v1.5.0) or later | the build of liballocator needs it |
+| [libnum](https://github.com/adrian-tech-enthusiast/libnum#installation) | [1.8.1](https://github.com/adrian-tech-enthusiast/libnum/releases/tag/v1.8.1) or later | the build of liballocator needs it |
 
 This library allocates nothing: a program gives the memory for the marks and for the changed table.
 
@@ -78,12 +78,12 @@ Only the tests need [libtest](https://github.com/adrian-tech-enthusiast/libtest)
 
 The newest version is on the
 [releases page](https://github.com/adrian-tech-enthusiast/libstatemachine/releases). These commands
-install version 2.2.0:
+install version 2.2.1:
 
 1. Download the library and its header. A program that only steps needs the header alone:
 
    ```bash
-   VERSION=v2.2.0
+   VERSION=v2.2.1
    sudo curl -fL https://raw.githubusercontent.com/adrian-tech-enthusiast/libstatemachine/$VERSION/include/state_machine.h -o /usr/local/include/state_machine.h
    sudo curl -fL https://github.com/adrian-tech-enthusiast/libstatemachine/releases/download/$VERSION/libstatemachine.so -o /usr/local/lib/libstatemachine.so
    ```
