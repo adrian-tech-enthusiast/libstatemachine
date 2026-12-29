@@ -1,6 +1,7 @@
 /**
  * @file random_table_unit_tests.c
- * @brief The check and the changes of random tables, against second versions that are written in another way.
+ * @brief The check and the changes of random tables, against second versions that are written in
+ *   another way.
  */
 
 #include <stddef.h>
