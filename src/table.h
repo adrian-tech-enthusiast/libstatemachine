@@ -23,6 +23,7 @@
 #ifndef TABLE_H
 #define TABLE_H
 
+#include <stdbool.h>
 #include <stddef.h>
 #include "../include/state_machine.h"
 
@@ -34,16 +35,16 @@ struct state_machine_internal_place {
   /**
    * The state, which is the row.
    *
-   * @var int state.
+   * @var size_t state.
    */
-  int state;
+  size_t state;
 
   /**
    * The event, which is the column.
    *
-   * @var int event.
+   * @var size_t event.
    */
-  int event;
+  size_t event;
 };
 
 /**
@@ -53,11 +54,11 @@ struct state_machine_internal_place {
  * @param const struct state_machine *machine
  *   The machine, or NULL.
  *
- * @return int
- *   1 when there is a table, the numbers of its states, its events and its actions are at
- *   least 1, and a size_t can hold its size in bytes; otherwise 0.
+ * @return bool
+ *   True when there is a table, the numbers of its states, its events and its actions are at
+ *   least 1, and a size_t can hold its size in bytes.
  */
-int state_machine_internal_is_usable(const struct state_machine *machine);
+bool state_machine_internal_is_usable(const struct state_machine *machine);
 
 /**
  * Give the number of entries.
@@ -86,13 +87,13 @@ size_t state_machine_internal_table_size(const struct state_machine *machine);
  *
  * @param const struct state_machine *machine
  *   A machine that is usable.
- * @param int state
+ * @param size_t state
  *   The state.
  *
- * @return int
- *   1 when it is; otherwise 0.
+ * @return bool
+ *   True when it is.
  */
-int state_machine_internal_table_has_state(const struct state_machine *machine, int state);
+bool state_machine_internal_table_has_state(const struct state_machine *machine, size_t state);
 
 /**
  * Give the state and the event of an entry.
@@ -127,7 +128,7 @@ struct state_machine_transition state_machine_internal_table_read(const struct s
  *   A machine that is usable.
  *
  * @return struct state_machine_finding
- *   The problem and its place, or STATE_MACHINE_NO_PROBLEM.
+ *   The problem and its place, or STATE_MACHINE_OK.
  */
 struct state_machine_finding state_machine_internal_table_find_problem(const struct state_machine *machine);
 

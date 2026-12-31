@@ -21,6 +21,7 @@
 #ifndef MEMORY_H
 #define MEMORY_H
 
+#include <stdbool.h>
 #include <stddef.h>
 #include "../include/state_machine.h"
 
@@ -35,9 +36,9 @@
  * @param size_t size
  *   Its bytes.
  *
- * @return int
- *   1 when it does; otherwise 0.
+ * @return bool
+ *   True when it does.
  */
-int state_machine_internal_shares_memory(const struct state_machine *machine, const void *block, size_t size);
+bool state_machine_internal_shares_memory(const struct state_machine *machine, const void *block, size_t size);
 
 #endif // MEMORY_H

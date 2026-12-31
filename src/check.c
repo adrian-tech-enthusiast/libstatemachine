@@ -19,6 +19,8 @@
  *   table.c knows, and then each state by its place, which reach.c knows.
  */
 
+#include <stdbool.h>
+#include <stddef.h>
 #include "memory.h"
 #include "reach.h"
 #include "table.h"
@@ -26,22 +28,28 @@
 /**
  * Tell whether a machine has an end, and each one is a state of the table.
  *
+ * More ends than states are refused before the first one is read. A -1 becomes such a number, and
+ * no list is that long.
+ *
  * @param const struct state_machine *machine
  *   A machine that is usable.
  *
- * @return int
- *   1 when they are right; otherwise 0.
+ * @return bool
+ *   True when they are right.
  */
-static int has_right_ends(const struct state_machine *machine) {
-  if (machine->end_states == NULL || machine->end_count < 1) {
-    return 0;
+static bool has_right_ends(const struct state_machine *machine) {
+  if (machine->end_states == NULL || machine->end_count == 0) {
+    return false;
   }
-  for (int i = 0; i < machine->end_count; i++) {
+  if (machine->end_count > machine->state_count) {
+    return false;
+  }
+  for (size_t i = 0; i < machine->end_count; i++) {
     if (!state_machine_internal_table_has_state(machine, machine->end_states[i])) {
-      return 0;
+      return false;
     }
   }
-  return 1;
+  return true;
 }
 
 /**
@@ -54,20 +62,19 @@ static int has_right_ends(const struct state_machine *machine) {
  * @param size_t mark_count
  *   Their number.
  *
- * @return int
- *   1 when there is; otherwise 0.
+ * @return bool
+ *   True when there is.
  */
-static int has_marks_for_states(const struct state_machine *machine, const unsigned char *marks, size_t mark_count) {
-  size_t state_count = (size_t)machine->state_count;
-  if (marks == NULL || mark_count < state_count) {
-    return 0;
+static bool has_marks_for_states(const struct state_machine *machine, const unsigned char *marks, size_t mark_count) {
+  if (marks == NULL || mark_count < machine->state_count) {
+    return false;
   }
-  return !state_machine_internal_shares_memory(machine, marks, state_count);
+  return !state_machine_internal_shares_memory(machine, marks, machine->state_count);
 }
 
 /** {@inheritdoc} */
 struct state_machine_finding state_machine_check(const struct state_machine *machine, unsigned char *marks, size_t mark_count) {
-  struct state_machine_finding finding = {.problem = STATE_MACHINE_NOT_CHECKED, .state = STATE_MACHINE_NONE, .event = STATE_MACHINE_NONE};
+  struct state_machine_finding finding = {.status = STATE_MACHINE_BAD_ARGUMENT, .state = STATE_MACHINE_NONE, .event = STATE_MACHINE_NONE};
   if (!state_machine_internal_is_usable(machine) || !has_right_ends(machine)) {
     return finding;
   }
@@ -75,7 +82,7 @@ struct state_machine_finding state_machine_check(const struct state_machine *mac
     return finding;
   }
   finding = state_machine_internal_table_find_problem(machine);
-  if (finding.problem != STATE_MACHINE_NO_PROBLEM) {
+  if (finding.status != STATE_MACHINE_OK) {
     return finding;
   }
   return state_machine_internal_find_state_problem(machine, marks);

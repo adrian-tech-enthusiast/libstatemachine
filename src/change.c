@@ -19,6 +19,8 @@
  *   program can show that they notice it.
  */
 
+#include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 #include <string.h>
 #include <allocator.h>
@@ -65,7 +67,7 @@ static size_t count_entry_changes(const struct state_machine *machine, size_t en
 
   // It is missing, or has another action, or goes to another state.
   size_t other_action_count = (size_t)machine->last_action - 1;
-  size_t other_state_count = (size_t)machine->state_count - 1;
+  size_t other_state_count = machine->state_count - 1;
   return 1 + other_action_count + other_state_count;
 }
 
@@ -75,12 +77,12 @@ static size_t count_entry_changes(const struct state_machine *machine, size_t en
  * @param const struct state_machine *machine
  *   A machine that is usable.
  *
- * @return int
- *   1 when it can; otherwise 0.
+ * @return bool
+ *   True when it can.
  */
-static int changes_fit_into_size(const struct state_machine *machine) {
+static bool changes_fit_into_size(const struct state_machine *machine) {
   // No entry has more changes than this.
-  size_t most_changes = (size_t)machine->last_action + (size_t)machine->state_count;
+  size_t most_changes = (size_t)machine->last_action + machine->state_count;
   size_t entry_count = state_machine_internal_table_count_entries(machine);
   return entry_count <= SIZE_MAX / most_changes;
 }
@@ -91,12 +93,12 @@ static int changes_fit_into_size(const struct state_machine *machine) {
  * @param const struct state_machine *machine
  *   A machine that is usable.
  *
- * @return int
- *   1 when it is; otherwise 0.
+ * @return bool
+ *   True when it is.
  */
-static int has_right_entries(const struct state_machine *machine) {
+static bool has_right_entries(const struct state_machine *machine) {
   struct state_machine_finding finding = state_machine_internal_table_find_problem(machine);
-  return finding.problem == STATE_MACHINE_NO_PROBLEM;
+  return finding.status == STATE_MACHINE_OK;
 }
 
 /**
@@ -124,15 +126,15 @@ static struct chosen_entry find_chosen_entry(const struct state_machine *machine
 /**
  * Give one of the numbers that an entry doesn't have.
  *
- * @param int number
+ * @param size_t number
  *   Which one, counted without the entry's own number.
- * @param int own_number
+ * @param size_t own_number
  *   The number that the entry has.
  *
- * @return int
+ * @return size_t
  *   The number, never the entry's own.
  */
-static int skip_own_number(int number, int own_number) {
+static size_t skip_own_number(size_t number, size_t own_number) {
   return (number < own_number) ? number : (number + 1);
 }
 
@@ -140,7 +142,6 @@ static int skip_own_number(int number, int own_number) {
  * Make what an entry says after its change.
  *
  * The changes of an entry that accepts have this order:
- *
  * - 0: it is missing.
  * - 1 to last_action - 1: it has each other action, from the smallest one up.
  * - last_action and above: it goes to each other state, from the smallest one up.
@@ -167,9 +168,10 @@ static struct state_machine_transition make_transition(const struct state_machin
     transition.action = STATE_MACHINE_MISSING;
     transition.next_state = 0;
   } else if (chosen->own_change < last_action) {
-    transition.action = skip_own_number((int)chosen->own_change, transition.action);
+    size_t action = skip_own_number(chosen->own_change, (size_t)transition.action);
+    transition.action = (int)action;
   } else {
-    int number = (int)(chosen->own_change - last_action);
+    size_t number = chosen->own_change - last_action;
     transition.next_state = skip_own_number(number, transition.next_state);
   }
   return transition;
@@ -183,20 +185,20 @@ static struct state_machine_transition make_transition(const struct state_machin
  * @param const struct state_machine_room *room
  *   The room, or NULL.
  *
- * @return int
- *   1 when it can; otherwise 0, also when the copy would be written over the machine, its
- *   table, its ends or the struct of the room.
+ * @return bool
+ *   True when it can; false also when the copy would be written over the machine, its table, its
+ *   ends or the struct of the room.
  */
-static int room_can_take_table(const struct state_machine *machine, const struct state_machine_room *room) {
+static bool room_can_take_table(const struct state_machine *machine, const struct state_machine_room *room) {
   if (room == NULL || room->entries == NULL) {
-    return 0;
+    return false;
   }
   if (room->entry_count < state_machine_internal_table_count_entries(machine)) {
-    return 0;
+    return false;
   }
   size_t table_size = state_machine_internal_table_size(machine);
-  if (allocator_blocks_overlap(room->entries, table_size, room, sizeof(*room))) {
-    return 0;
+  if (allocator_blocks_overlap(room->entries, table_size, room, sizeof(*room)) != 0) {
+    return false;
   }
   return !state_machine_internal_shares_memory(machine, room->entries, table_size);
 }
@@ -212,18 +214,18 @@ static int room_can_take_table(const struct state_machine *machine, const struct
  * @param const struct state_machine_change *change
  *   The change, or NULL.
  *
- * @return int
- *   1 when it can; otherwise 0.
+ * @return bool
+ *   True when it can.
  */
-static int change_can_be_written(const struct state_machine *machine, const struct state_machine_room *room, const struct state_machine_change *change) {
+static bool change_can_be_written(const struct state_machine *machine, const struct state_machine_room *room, const struct state_machine_change *change) {
   if (change == NULL || state_machine_internal_shares_memory(machine, change, sizeof(*change))) {
-    return 0;
+    return false;
   }
-  if (allocator_blocks_overlap(change, sizeof(*change), room, sizeof(*room))) {
-    return 0;
+  if (allocator_blocks_overlap(change, sizeof(*change), room, sizeof(*room)) != 0) {
+    return false;
   }
   size_t table_size = state_machine_internal_table_size(machine);
-  return !allocator_blocks_overlap(change, sizeof(*change), room->entries, table_size);
+  return allocator_blocks_overlap(change, sizeof(*change), room->entries, table_size) == 0;
 }
 
 /** {@inheritdoc} */
@@ -240,21 +242,21 @@ size_t state_machine_count_changes(const struct state_machine *machine) {
 }
 
 /** {@inheritdoc} */
-int state_machine_make_change(const struct state_machine *machine, size_t number, const struct state_machine_room *room, struct state_machine_change *change) {
+enum state_machine_status state_machine_make_change(const struct state_machine *machine, size_t number, const struct state_machine_room *room, struct state_machine_change *change_out) {
   size_t change_count = state_machine_count_changes(machine);
-  if (number >= change_count || !room_can_take_table(machine, room) || !change_can_be_written(machine, room, change)) {
-    return 1;
+  if (number >= change_count || !room_can_take_table(machine, room) || !change_can_be_written(machine, room, change_out)) {
+    return STATE_MACHINE_BAD_ARGUMENT;
   }
   size_t table_size = state_machine_internal_table_size(machine);
   memcpy(room->entries, machine->table, table_size);
-  change->machine = *machine;
-  change->machine.table = room->entries;
+  change_out->machine = *machine;
+  change_out->machine.table = room->entries;
 
   struct chosen_entry chosen = find_chosen_entry(machine, number);
   struct state_machine_internal_place place = state_machine_internal_table_find_place(machine, chosen.entry);
-  change->state = place.state;
-  change->event = place.event;
-  change->transition = make_transition(machine, &chosen);
-  room->entries[chosen.entry] = change->transition;
-  return 0;
+  change_out->state = place.state;
+  change_out->event = place.event;
+  change_out->transition = make_transition(machine, &chosen);
+  room->entries[chosen.entry] = change_out->transition;
+  return STATE_MACHINE_OK;
 }

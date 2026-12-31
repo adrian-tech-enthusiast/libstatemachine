@@ -24,6 +24,8 @@
  * taken away during a walk, so the walk ends with the first round that sets no new one.
  */
 
+#include <stdbool.h>
+#include <stddef.h>
 #include "reach.h"
 
 /**
@@ -31,17 +33,17 @@
  *
  * @param const struct state_machine *machine
  *   The machine, whose entries are right.
- * @param int state
+ * @param size_t state
  *   The state.
  * @param unsigned char *marks
  *   A byte for each state: 1 when it is marked, otherwise 0.
  *
- * @return int
+ * @return size_t
  *   How many marks are new.
  */
-static int mark_next_states(const struct state_machine *machine, int state, unsigned char *marks) {
-  int new_count = 0;
-  for (int event = 0; event < machine->event_count; event++) {
+static size_t mark_next_states(const struct state_machine *machine, size_t state, unsigned char *marks) {
+  size_t new_count = 0;
+  for (size_t event = 0; event < machine->event_count; event++) {
     const struct state_machine_transition *transition = state_machine_find(machine, state, event);
     if (transition != NULL && marks[transition->next_state] == 0) {
       marks[transition->next_state] = 1;
@@ -59,12 +61,12 @@ static int mark_next_states(const struct state_machine *machine, int state, unsi
  * @param unsigned char *marks
  *   The marks.
  *
- * @return int
+ * @return size_t
  *   How many marks are new.
  */
-static int mark_one_step_forwards(const struct state_machine *machine, unsigned char *marks) {
-  int new_count = 0;
-  for (int state = 0; state < machine->state_count; state++) {
+static size_t mark_one_step_forwards(const struct state_machine *machine, unsigned char *marks) {
+  size_t new_count = 0;
+  for (size_t state = 0; state < machine->state_count; state++) {
     if (marks[state] == 1) {
       new_count += mark_next_states(machine, state, marks);
     }
@@ -77,22 +79,22 @@ static int mark_one_step_forwards(const struct state_machine *machine, unsigned 
  *
  * @param const struct state_machine *machine
  *   The machine, whose entries are right.
- * @param int state
+ * @param size_t state
  *   The state.
  * @param const unsigned char *marks
  *   The marks.
  *
- * @return int
- *   1 when one does; otherwise 0.
+ * @return bool
+ *   True when one does.
  */
-static int leads_to_marked_state(const struct state_machine *machine, int state, const unsigned char *marks) {
-  for (int event = 0; event < machine->event_count; event++) {
+static bool leads_to_marked_state(const struct state_machine *machine, size_t state, const unsigned char *marks) {
+  for (size_t event = 0; event < machine->event_count; event++) {
     const struct state_machine_transition *transition = state_machine_find(machine, state, event);
     if (transition != NULL && marks[transition->next_state] == 1) {
-      return 1;
+      return true;
     }
   }
-  return 0;
+  return false;
 }
 
 /**
@@ -103,12 +105,12 @@ static int leads_to_marked_state(const struct state_machine *machine, int state,
  * @param unsigned char *marks
  *   The marks.
  *
- * @return int
+ * @return size_t
  *   How many marks are new.
  */
-static int mark_one_step_backwards(const struct state_machine *machine, unsigned char *marks) {
-  int new_count = 0;
-  for (int state = 0; state < machine->state_count; state++) {
+static size_t mark_one_step_backwards(const struct state_machine *machine, unsigned char *marks) {
+  size_t new_count = 0;
+  for (size_t state = 0; state < machine->state_count; state++) {
     if (marks[state] == 0 && leads_to_marked_state(machine, state, marks)) {
       marks[state] = 1;
       new_count++;
@@ -125,11 +127,11 @@ static int mark_one_step_backwards(const struct state_machine *machine, unsigned
  * @param const unsigned char *marks
  *   The marks.
  *
- * @return int
+ * @return size_t
  *   The first one, or STATE_MACHINE_NONE when all are marked.
  */
-static int find_unmarked_state(const struct state_machine *machine, const unsigned char *marks) {
-  for (int state = 0; state < machine->state_count; state++) {
+static size_t find_unmarked_state(const struct state_machine *machine, const unsigned char *marks) {
+  for (size_t state = 0; state < machine->state_count; state++) {
     if (marks[state] == 0) {
       return state;
     }
@@ -146,7 +148,7 @@ static int find_unmarked_state(const struct state_machine *machine, const unsign
  *   Room for a byte for each state. Each becomes 0.
  */
 static void clear_marks(const struct state_machine *machine, unsigned char *marks) {
-  for (int state = 0; state < machine->state_count; state++) {
+  for (size_t state = 0; state < machine->state_count; state++) {
     marks[state] = 0;
   }
 }
@@ -159,13 +161,13 @@ static void clear_marks(const struct state_machine *machine, unsigned char *mark
  * @param unsigned char *marks
  *   Room for a byte for each state.
  *
- * @return int
+ * @return size_t
  *   The first one, or STATE_MACHINE_NONE when all are reached.
  */
-static int find_state_never_reached(const struct state_machine *machine, unsigned char *marks) {
+static size_t find_state_never_reached(const struct state_machine *machine, unsigned char *marks) {
   clear_marks(machine, marks);
   marks[0] = 1;
-  int new_count = 0;
+  size_t new_count = 0;
   do {
     new_count = mark_one_step_forwards(machine, marks);
   } while (new_count > 0);
@@ -180,16 +182,16 @@ static int find_state_never_reached(const struct state_machine *machine, unsigne
  * @param unsigned char *marks
  *   Room for a byte for each state.
  *
- * @return int
+ * @return size_t
  *   The first one, or STATE_MACHINE_NONE when each leads to an end.
  */
-static int find_state_without_end(const struct state_machine *machine, unsigned char *marks) {
+static size_t find_state_without_end(const struct state_machine *machine, unsigned char *marks) {
   clear_marks(machine, marks);
-  for (int i = 0; i < machine->end_count; i++) {
-    int end_state = machine->end_states[i];
+  for (size_t i = 0; i < machine->end_count; i++) {
+    size_t end_state = machine->end_states[i];
     marks[end_state] = 1;
   }
-  int new_count = 0;
+  size_t new_count = 0;
   do {
     new_count = mark_one_step_backwards(machine, marks);
   } while (new_count > 0);
@@ -198,15 +200,15 @@ static int find_state_without_end(const struct state_machine *machine, unsigned 
 
 /** {@inheritdoc} */
 struct state_machine_finding state_machine_internal_find_state_problem(const struct state_machine *machine, unsigned char *marks) {
-  struct state_machine_finding finding = {.problem = STATE_MACHINE_NO_PROBLEM, .state = STATE_MACHINE_NONE, .event = STATE_MACHINE_NONE};
+  struct state_machine_finding finding = {.status = STATE_MACHINE_OK, .state = STATE_MACHINE_NONE, .event = STATE_MACHINE_NONE};
   finding.state = find_state_never_reached(machine, marks);
   if (finding.state != STATE_MACHINE_NONE) {
-    finding.problem = STATE_MACHINE_NEVER_REACHED;
+    finding.status = STATE_MACHINE_NEVER_REACHED;
     return finding;
   }
   finding.state = find_state_without_end(machine, marks);
   if (finding.state != STATE_MACHINE_NONE) {
-    finding.problem = STATE_MACHINE_NO_WAY_TO_AN_END;
+    finding.status = STATE_MACHINE_NO_WAY_TO_AN_END;
   }
   return finding;
 }
