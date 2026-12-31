@@ -85,7 +85,8 @@ static const struct state_machine_transition door_transitions[DOOR_STATE_COUNT][
  * The machine of the door.
  */
 static const struct state_machine door = {
-  .table = &door_transitions,
+  .first = &door_transitions[0][0],
+  .table_size = sizeof(door_transitions),
   .state_count = DOOR_STATE_COUNT,
   .event_count = DOOR_EVENT_COUNT,
 };
@@ -208,7 +209,7 @@ static int check_missing_parts(void) {
   const struct step_case machine_step = {"no machine", DOOR_CLOSED, DOOR_PUSH, STATE_MACHINE_REFUSED, DOOR_CLOSED};
   int failures = check_step(NULL, &machine_step);
 
-  const struct state_machine without_table = {.table = NULL, .state_count = DOOR_STATE_COUNT, .event_count = DOOR_EVENT_COUNT};
+  const struct state_machine without_table = {.first = NULL, .table_size = sizeof(door_transitions), .state_count = DOOR_STATE_COUNT, .event_count = DOOR_EVENT_COUNT};
   const struct step_case table_step = {"no table", DOOR_CLOSED, DOOR_PUSH, STATE_MACHINE_REFUSED, DOOR_CLOSED};
   failures += check_step(&without_table, &table_step);
 
@@ -240,7 +241,7 @@ static const struct step_case small_steps[] = {
  *   The number of checks that failed.
  */
 static int check_small_table(void) {
-  const struct state_machine small = {.table = &accepting_entries[1], .state_count = 1, .event_count = 1};
+  const struct state_machine small = {.first = &accepting_entries[1][0], .table_size = sizeof(accepting_entries[1]), .state_count = 1, .event_count = 1};
   return check_steps(&small, small_steps, sizeof(small_steps) / sizeof(small_steps[0]));
 }
 
@@ -251,7 +252,7 @@ static int check_small_table(void) {
  *   The number of checks that failed.
  */
 static int check_empty_tables(void) {
-  struct state_machine empty = {.table = &accepting_entries[1], .state_count = 0, .event_count = 1};
+  struct state_machine empty = {.first = &accepting_entries[1][0], .table_size = sizeof(accepting_entries[1]), .state_count = 0, .event_count = 1};
   const struct step_case stateless_step = {"a table without a state", 0, 0, STATE_MACHINE_REFUSED, 0};
   int failures = check_step(&empty, &stateless_step);
   empty.state_count = 1;
@@ -261,6 +262,33 @@ static int check_empty_tables(void) {
   empty.state_count = 0;
   const struct step_case empty_step = {"a table without both", 0, 0, STATE_MACHINE_REFUSED, 0};
   return failures + check_step(&empty, &empty_step);
+}
+
+/**
+ * Check a machine whose counts say more than its table has. The entries behind the table would
+ * accept.
+ *
+ * @return int
+ *   The number of checks that failed.
+ */
+static int check_wrong_counts(void) {
+  struct state_machine machine = {.first = &accepting_entries[0][0], .table_size = 2 * sizeof(accepting_entries[0]), .state_count = 3, .event_count = 1};
+  const struct step_case last_step = {"the last entry of the size, with a state too many", 1, 0, 5, 0};
+  int failures = check_step(&machine, &last_step);
+  const struct step_case state_step = {"a state behind the size", 2, 0, STATE_MACHINE_REFUSED, 2};
+  failures += check_step(&machine, &state_step);
+  machine.state_count = 1;
+  machine.event_count = 3;
+  const struct step_case event_step = {"an event behind the size", 0, 2, STATE_MACHINE_REFUSED, 0};
+  failures += check_step(&machine, &event_step);
+
+  // An entry of which one byte is missing isn't read.
+  machine.table_size--;
+  const struct step_case part_step = {"an entry that the size cuts off", 0, 1, STATE_MACHINE_REFUSED, 0};
+  failures += check_step(&machine, &part_step);
+  machine.table_size = 0;
+  const struct step_case sizeless_step = {"a size that nobody set", 0, 0, STATE_MACHINE_REFUSED, 0};
+  return failures + check_step(&machine, &sizeless_step);
 }
 
 /**
@@ -289,7 +317,7 @@ static const struct step_case number_steps[] = {
  *   The number of checks that failed.
  */
 static int check_numbers(void) {
-  const struct state_machine machine = {.table = &number_entries, .state_count = 1, .event_count = 6};
+  const struct state_machine machine = {.first = &number_entries[0][0], .table_size = sizeof(number_entries), .state_count = 1, .event_count = 6};
   return check_steps(&machine, number_steps, sizeof(number_steps) / sizeof(number_steps[0]));
 }
 
@@ -299,6 +327,7 @@ int run_step_unit_tests(void) {
   failures += check_missing_parts();
   failures += check_small_table();
   failures += check_empty_tables();
+  failures += check_wrong_counts();
   failures += check_numbers();
   return failures;
 }

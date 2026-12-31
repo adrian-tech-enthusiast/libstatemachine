@@ -28,7 +28,7 @@
 /**
  * What the checks of the size are about.
  */
-#define USABLE "state_machine_internal_is_usable()"
+#define NUMBERS "state_machine_internal_check_numbers()"
 
 /**
  * A table with one state and two events.
@@ -69,35 +69,55 @@ struct size_case {
   int last_action;
 
   /**
-   * True when a table can have this size.
+   * The size of the table.
    *
-   * @var bool is_expected.
+   * @var size_t table_size.
    */
-  bool is_expected;
+  size_t table_size;
+
+  /**
+   * What the check of the numbers should answer.
+   *
+   * @var enum state_machine_status expected.
+   */
+  enum state_machine_status expected;
 };
 
 /**
- * The most states of a table with three events.
+ * The bytes of one entry.
  */
-#define MOST_STATES (SIZE_MAX / sizeof(struct state_machine_transition) / 3)
+#define ENTRY_SIZE sizeof(struct state_machine_transition)
 
 /**
- * The smallest and the largest sizes.
+ * The most entries whose bytes a size_t can hold, and which three events divide.
+ */
+#define MOST_ENTRIES (SIZE_MAX / ENTRY_SIZE / 3 * 3)
+
+/**
+ * The smallest and the largest numbers, and wrong ones.
  */
 static const struct size_case size_cases[] = {
-  {"1 state, 1 event and 1 action", 1, 1, 1, true},
-  {"0 states", 0, 1, 1, false},
-  {"0 events", 1, 0, 1, false},
-  {"0 actions", 1, 1, 0, false},
-  {"-1 actions", 1, 1, -1, false},
-  {"the largest number of states", SIZE_MAX, 1, 1, false},
-  {"the largest number of events", 1, SIZE_MAX, 1, false},
-  {"as many bytes as a size_t can hold", MOST_STATES, 3, 1, true},
-  {"one state more than that", MOST_STATES + 1, 3, 1, false},
+  {"1 state, 1 event and 1 action", 1, 1, 1, ENTRY_SIZE, STATE_MACHINE_OK},
+  {"0 states", 0, 1, 1, ENTRY_SIZE, STATE_MACHINE_BAD_ARGUMENT},
+  {"0 events", 1, 0, 1, ENTRY_SIZE, STATE_MACHINE_BAD_ARGUMENT},
+  {"0 actions", 1, 1, 0, ENTRY_SIZE, STATE_MACHINE_BAD_ARGUMENT},
+  {"-1 actions", 1, 1, -1, ENTRY_SIZE, STATE_MACHINE_BAD_ARGUMENT},
+  {"2 states and 3 events", 2, 3, 1, 6 * ENTRY_SIZE, STATE_MACHINE_OK},
+  {"a size of 0", 2, 3, 1, 0, STATE_MACHINE_SIZE_WRONG},
+  {"the number of entries as the size", 2, 3, 1, 6, STATE_MACHINE_SIZE_WRONG},
+  {"a size that is one byte too small", 2, 3, 1, 6 * ENTRY_SIZE - 1, STATE_MACHINE_SIZE_WRONG},
+  {"a size that is one byte too large", 2, 3, 1, 6 * ENTRY_SIZE + 1, STATE_MACHINE_SIZE_WRONG},
+  {"a size that is one entry too large", 2, 3, 1, 7 * ENTRY_SIZE, STATE_MACHINE_SIZE_WRONG},
+  {"a size that is one row too small", 2, 3, 1, 3 * ENTRY_SIZE, STATE_MACHINE_SIZE_WRONG},
+  {"a size that is one row too large", 2, 3, 1, 9 * ENTRY_SIZE, STATE_MACHINE_SIZE_WRONG},
+  {"the largest number of states", SIZE_MAX, 1, 1, ENTRY_SIZE, STATE_MACHINE_SIZE_WRONG},
+  {"the largest number of events", 1, SIZE_MAX, 1, ENTRY_SIZE, STATE_MACHINE_SIZE_WRONG},
+  {"a product that goes round to the right one", SIZE_MAX / 2 + 2, 2, 1, 2 * ENTRY_SIZE, STATE_MACHINE_SIZE_WRONG},
+  {"as many bytes as a size_t can hold", MOST_ENTRIES / 3, 3, 1, MOST_ENTRIES * ENTRY_SIZE, STATE_MACHINE_OK},
 };
 
 /**
- * Check the smallest and the largest sizes.
+ * Check the smallest and the largest numbers, and wrong ones.
  *
  * @return int
  *   The number of checks that failed.
@@ -108,9 +128,9 @@ static int check_sizes(void) {
     const struct size_case *test = &size_cases[i];
 
     // Only the numbers are read, so the table needn't be as large as they say.
-    const struct state_machine machine = {.table = &transitions, .state_count = test->state_count, .event_count = test->event_count, .last_action = test->last_action};
-    bool is_usable = state_machine_internal_is_usable(&machine);
-    failures += unit_test_report(USABLE, is_usable == test->is_expected, test->name);
+    const struct state_machine machine = {.first = &transitions[0][0], .table_size = test->table_size, .state_count = test->state_count, .event_count = test->event_count, .last_action = test->last_action};
+    enum state_machine_status status = state_machine_internal_check_numbers(&machine);
+    failures += unit_test_report(NUMBERS, status == test->expected, test->name);
   }
   return failures;
 }
@@ -122,7 +142,7 @@ static int check_sizes(void) {
  *   0 when the check passed, otherwise 1.
  */
 static int check_right_entries(void) {
-  const struct state_machine machine = {.table = &transitions, .state_count = 1, .event_count = 2, .last_action = 1};
+  const struct state_machine machine = {.first = &transitions[0][0], .table_size = sizeof(transitions), .state_count = 1, .event_count = 2, .last_action = 1};
   struct state_machine_finding finding = state_machine_internal_table_find_problem(&machine);
   bool has_no_place = finding.state == STATE_MACHINE_NONE && finding.event == STATE_MACHINE_NONE;
   bool has_no_entry = finding.transition.action == STATE_MACHINE_MISSING && finding.transition.next_state == STATE_MACHINE_NONE;

@@ -150,10 +150,10 @@ static const size_t ends[] = {0, 1};
  * The four tables with their changes.
  */
 static const struct change_list change_lists[] = {
-  {"one entry that accepts", {accepting_table, 1, 1, 1, ends, 1}, accepting_changes, 1},
-  {"one entry that refuses", {refusing_table, 1, 1, 2, ends, 1}, refusing_changes, 2},
-  {"two states and two events", {square_table, 2, 2, 2, &ends[1], 1}, square_changes, 10},
-  {"three states and three actions", {column_table, 3, 1, 3, ends, 1}, column_changes, 15},
+  {"one entry that accepts", {accepting_table, sizeof(accepting_table), 1, 1, 1, ends, 1}, accepting_changes, 1},
+  {"one entry that refuses", {refusing_table, sizeof(refusing_table), 1, 1, 2, ends, 1}, refusing_changes, 2},
+  {"two states and two events", {square_table, sizeof(square_table), 2, 2, 2, &ends[1], 1}, square_changes, 10},
+  {"three states and three actions", {column_table, sizeof(column_table), 3, 1, 3, ends, 1}, column_changes, 15},
 };
 
 /**
@@ -206,13 +206,13 @@ struct recorder {
  */
 static bool is_changed_machine(const struct state_machine *machine, const struct change_list *list, const struct state_machine_change *change) {
   const struct state_machine *right = &list->machine;
-  bool has_same_size = machine->state_count == right->state_count && machine->event_count == right->event_count;
+  bool has_same_size = machine->table_size == right->table_size && machine->state_count == right->state_count && machine->event_count == right->event_count;
   bool has_same_ends = machine->end_states == right->end_states && machine->end_count == right->end_count;
   if (!has_same_size || !has_same_ends || machine->last_action != right->last_action) {
     return false;
   }
-  const struct state_machine_transition *entries = machine->table;
-  const struct state_machine_transition *right_entries = right->table;
+  const struct state_machine_transition *entries = machine->first;
+  const struct state_machine_transition *right_entries = right->first;
   for (size_t i = 0; i < right->state_count * right->event_count; i++) {
     bool is_changed = change != NULL && i == (change->state * right->event_count) + change->event;
     struct state_machine_transition expected = is_changed ? change->transition : right_entries[i];
@@ -233,21 +233,20 @@ static bool is_changed_machine(const struct state_machine *machine, const struct
  *   The recorder.
  *
  * @return bool
- *   True for the first call, which has the table as it is, and for the change that nobody notices.
+ *   True for the calls with the table as it is, and for the change that nobody notices.
  */
 static bool record_call(const struct state_machine *machine, void *context) {
   struct recorder *recorder = context;
   size_t call = recorder->call_count;
   recorder->call_count++;
-  if (call > recorder->list->change_count) {
-    recorder->wrong_count++;
-    return false;
-  }
-  const struct state_machine_change *change = (call == 0) ? NULL : &recorder->list->changes[call - 1];
+
+  // The first call and the last one have the table as it is.
+  bool is_whole = call == 0 || call > recorder->list->change_count;
+  const struct state_machine_change *change = is_whole ? NULL : &recorder->list->changes[call - 1];
   if (!is_changed_machine(machine, recorder->list, change)) {
     recorder->wrong_count++;
   }
-  return call == 0 || call - 1 == recorder->unnoticed;
+  return is_whole || call - 1 == recorder->unnoticed;
 }
 
 /**
@@ -294,7 +293,7 @@ static bool is_change_right(const struct change_list *list, size_t number) {
   struct recorder quiet = {.list = list, .unnoticed = number};
   trial = (struct state_machine_trial){.passes = record_call, .context = &quiet, .quiet_changes = change, .quiet_count = 1};
   finding = state_machine_try_changes(&list->machine, &trial, room, sizeof(room));
-  bool is_quiet = is_finding(&finding, STATE_MACHINE_OK, NULL) && quiet.call_count == list->change_count + 1 && quiet.wrong_count == 0;
+  bool is_quiet = is_finding(&finding, STATE_MACHINE_OK, NULL) && quiet.call_count == list->change_count + 2 && quiet.wrong_count == 0;
 
   struct recorder noticed = {.list = list, .unnoticed = SIZE_MAX};
   trial.context = &noticed;
@@ -317,7 +316,7 @@ static int check_lists(void) {
     struct recorder recorder = {.list = list, .unnoticed = SIZE_MAX};
     const struct state_machine_trial trial = {.passes = record_call, .context = &recorder};
     struct state_machine_finding finding = state_machine_try_changes(&list->machine, &trial, room, sizeof(room));
-    bool is_right = is_finding(&finding, STATE_MACHINE_OK, NULL) && recorder.call_count == list->change_count + 1 && recorder.wrong_count == 0;
+    bool is_right = is_finding(&finding, STATE_MACHINE_OK, NULL) && recorder.call_count == list->change_count + 2 && recorder.wrong_count == 0;
     failures += unit_test_report(SUBJECT, is_right, list->name);
     size_t wrong_count = 0;
     for (size_t number = 0; number < list->change_count; number++) {
@@ -337,14 +336,14 @@ static int check_lists(void) {
  *   The number of the calls.
  *
  * @return bool
- *   True for the first call, and for a machine whose first entry has another next state or another
- *   action.
+ *   True for a machine that has the right table, or whose first entry has another next state or
+ *   another action.
  */
 static bool forgets_first_entry(const struct state_machine *machine, void *context) {
   size_t *call_count = context;
   (*call_count)++;
-  const struct state_machine_transition *entries = machine->table;
-  return *call_count == 1 || (entries[0].action > 0 && !is_same_entry(entries[0], square_table[0]));
+  const struct state_machine_transition *entries = machine->first;
+  return machine->first == square_table || (entries[0].action > 0 && !is_same_entry(entries[0], square_table[0]));
 }
 
 /**
@@ -359,7 +358,7 @@ static int check_longer_list(void) {
   size_t call_count = 0;
   const struct state_machine_trial trial = {.passes = forgets_first_entry, .context = &call_count, .quiet_changes = quiet_changes, .quiet_count = 2};
   struct state_machine_finding finding = state_machine_try_changes(&change_lists[2].machine, &trial, room, sizeof(room));
-  bool is_right = is_finding(&finding, STATE_MACHINE_OK, NULL) && call_count == 11;
+  bool is_right = is_finding(&finding, STATE_MACHINE_OK, NULL) && call_count == 12;
   return unit_test_report(SUBJECT, is_right, "a list with two quiet changes, in another order");
 }
 
@@ -394,6 +393,40 @@ static int check_failing_test(void) {
   struct state_machine_finding finding = state_machine_try_changes(&change_lists[2].machine, &trial, room, sizeof(room));
   bool is_right = is_finding(&finding, STATE_MACHINE_TEST_FAILS, NULL) && call_count == 1;
   return unit_test_report(SUBJECT, is_right, "a test that never passes is told, and isn't called again");
+}
+
+/**
+ * Pass only in the first call, whatever the table is: a test that leaves something behind.
+ *
+ * @param const struct state_machine *machine
+ *   Not used.
+ * @param void *context
+ *   The number of the calls.
+ *
+ * @return bool
+ *   True for the first call.
+ */
+static bool passes_once(const struct state_machine *machine, void *context) {
+  (void)machine;
+  size_t *call_count = context;
+  (*call_count)++;
+  return *call_count == 1;
+}
+
+/**
+ * Check a test that fails in every call but the first one. It would "notice" every change, although
+ * it never looks at the table.
+ *
+ * @return int
+ *   0 when the check passed, otherwise 1.
+ */
+static int check_test_that_passes_once(void) {
+  struct state_machine_transition room[4];
+  size_t call_count = 0;
+  const struct state_machine_trial trial = {.passes = passes_once, .context = &call_count};
+  struct state_machine_finding finding = state_machine_try_changes(&change_lists[2].machine, &trial, room, sizeof(room));
+  bool is_right = is_finding(&finding, STATE_MACHINE_TEST_FAILS, NULL) && call_count == 12;
+  return unit_test_report(SUBJECT, is_right, "a test that passes only in its first call is told");
 }
 
 /**
@@ -460,7 +493,7 @@ static int check_strange_changes(void) {
  */
 static int check_wrong_table(void) {
   const struct state_machine_transition transitions[] = {{1, 1}, {1, 2}};
-  const struct state_machine machine = {.table = transitions, .state_count = 2, .event_count = 1, .last_action = 1, .end_states = ends, .end_count = 1};
+  const struct state_machine machine = {.first = transitions, .table_size = sizeof(transitions), .state_count = 2, .event_count = 1, .last_action = 1, .end_states = ends, .end_count = 1};
   struct state_machine_transition room[2];
   size_t call_count = 0;
   const struct state_machine_trial trial = {.passes = never_passes, .context = &call_count};
@@ -515,12 +548,17 @@ static int check_refusals(void) {
   without_ends.end_count = 0;
   failures += check_refusal(&without_ends, &trial, table_size, "a machine without an end");
   failures += check_refusal(machine, &trial, table_size - 1, "a room that is one byte too small");
+  struct state_machine larger = *machine;
+  larger.state_count++;
+  struct state_machine_finding finding = state_machine_try_changes(&larger, NULL, NULL, 0);
+  bool is_told = is_finding(&finding, STATE_MACHINE_SIZE_WRONG, NULL);
+  failures += unit_test_report(SUBJECT, is_told, "a wrong size comes before a missing trial");
   failures += check_refusal(machine, NULL, table_size, "no trial");
   const struct state_machine_trial without_test = {.passes = NULL, .context = &call_count};
   failures += check_refusal(machine, &without_test, table_size, "a trial without a test");
   const struct state_machine_trial without_list = {.passes = never_passes, .context = &call_count, .quiet_changes = NULL, .quiet_count = 1};
   failures += check_refusal(machine, &without_list, table_size, "a number of quiet changes without a list");
-  struct state_machine_finding finding = state_machine_try_changes(machine, &trial, NULL, table_size);
+  finding = state_machine_try_changes(machine, &trial, NULL, table_size);
   bool is_right = is_finding(&finding, STATE_MACHINE_BAD_ARGUMENT, NULL);
   failures += unit_test_report("state_machine_try_changes() refuses", is_right, "no room");
   return failures + unit_test_report("state_machine_try_changes() refuses", call_count == 0, "the test is never called");
@@ -551,7 +589,7 @@ static int check_shared_rooms(void) {
 
   trial = (struct state_machine_trial){.passes = never_passes, .context = &call_count};
   struct state_machine_transition entries[] = {{1, 0}};
-  const struct state_machine in_room = {entries, 1, 1, 1, ends, 1};
+  const struct state_machine in_room = {entries, sizeof(entries), 1, 1, 1, ends, 1};
   finding = state_machine_try_changes(&in_room, &trial, entries, sizeof(entries));
   is_right = is_finding(&finding, STATE_MACHINE_BAD_ARGUMENT, NULL) && entries[0].action == 1;
   failures += unit_test_report(SUBJECT, is_right, "a room that is the table is refused");
@@ -586,7 +624,7 @@ static int check_larger_room(void) {
   struct state_machine_transition entries[4];
   memcpy(entries, square_table, sizeof(square_table));
   struct change_list list = change_lists[2];
-  list.machine.table = entries;
+  list.machine.first = entries;
   struct state_machine_transition room[5] = {[4] = {99, 99}};
   struct recorder recorder = {.list = &list, .unnoticed = SIZE_MAX};
   const struct state_machine_trial trial = {.passes = record_call, .context = &recorder};
@@ -633,7 +671,7 @@ static bool passes_forgetful_checks(const struct state_machine *machine, void *c
  */
 static int check_forgotten_entry(void) {
   const struct state_machine_transition transitions[2][2] = {{{1, 1}, REFUSED}, {{2, 0}, {3, 1}}};
-  const struct state_machine machine = {.table = &transitions, .state_count = 2, .event_count = 2, .last_action = 3, .end_states = ends, .end_count = 1};
+  const struct state_machine machine = {.first = &transitions[0][0], .table_size = sizeof(transitions), .state_count = 2, .event_count = 2, .last_action = 3, .end_states = ends, .end_count = 1};
   struct state_machine_transition room[2][2];
   struct state_machine_trial trial = {.passes = passes_forgetful_checks};
   struct state_machine_finding finding = state_machine_try_changes(&machine, &trial, &room[0][0], sizeof(room));
@@ -655,6 +693,7 @@ int run_trial_unit_tests(void) {
   int failures = check_lists();
   failures += check_longer_list();
   failures += check_failing_test();
+  failures += check_test_that_passes_once();
   failures += check_strange_changes();
   failures += check_wrong_table();
   failures += check_refusals();

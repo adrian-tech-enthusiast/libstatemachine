@@ -139,7 +139,8 @@ static const struct state_machine_transition transitions[STATE_COUNT][ON_COUNT] 
 };
 
 static const struct state_machine order_machine = {
-  .table = &transitions,
+  .first = &transitions[0][0],
+  .table_size = sizeof(transitions),
   .state_count = STATE_COUNT,
   .event_count = ON_COUNT,
 };
@@ -190,13 +191,13 @@ That isn't possible now.
   starts.
 - **Refuse on purpose:** write `STATE_MACHINE_REFUSED` for an event that a state doesn't take. It
   does the same as an entry that is missing, and shows a reader that nobody forgot it.
-- **Give the address of the whole table,** `&transitions`. The compiler takes any address there, so
-  it can't warn about a wrong one.
+- **The table has its size with it.** Nothing behind it is read, also when one of the counts is too
+  large.
 - **Check your table once, in a test.** A next state that is outside of it is taken over as it is,
   and every later event is then refused. A program that uses the state as an index of its own array,
   such as a list of names, would read outside of that array. `state_machine_check()` finds it.
-- **A machine without its table refuses every event,** and gives no other sign. So a program that
-  sets the address later, or takes the machine from somewhere else, looks at `table` itself first.
+- **A machine without its table or its size refuses every event,** and gives no other sign. So a
+  program that sets them later, or takes the machine from somewhere else, looks at both first.
 - **Look before you step:** `state_machine_find()` gives the entry and changes nothing. It is for a
   program that has to do something else before it goes on, or that asks which events are possible
   now.
@@ -235,7 +236,8 @@ static const struct state_machine_transition transitions[TICKET_STATE_COUNT][ON_
 static const size_t end_states[] = {TICKET_USED, TICKET_EXPIRED};
 
 static const struct state_machine ticket_machine = {
-  .table = &transitions,
+  .first = &transitions[0][0],
+  .table_size = sizeof(transitions),
   .state_count = TICKET_STATE_COUNT,
   .event_count = ON_COUNT,
   .last_action = ACTION_PUT_AWAY,
@@ -273,7 +275,7 @@ int main(void) {
   const struct state_machine_trial trial = {
     .passes = passes_checks,
     .quiet_changes = quiet_changes,
-    .quiet_count = 2,
+    .quiet_count = sizeof(quiet_changes) / sizeof(quiet_changes[0]),
   };
   struct state_machine_finding finding;
   finding = state_machine_try_changes(&ticket_machine, &trial, &room[0][0], sizeof(room));
@@ -298,8 +300,8 @@ Nothing is wrong.
 - **The first problem is told,** with its place: first what is wrong with the table itself, and then
   the first change that your checks don't notice. Without the two quiet changes, it would be "State
   0, event 0: action 1, next state 2. The test doesn't notice this change of the entry."
-- **Your checks run with the right table first.** When they fail there, they would "notice" every
-  change, and say nothing.
+- **Your checks run with the right table too,** before the changes and after them. When they fail
+  there, they would "notice" every change, and say nothing.
 - **A change that nobody can notice** isn't a gap in the tests. The list names each one. It stays
   true: a change that is in it and is noticed is a problem too, and so is one that the table doesn't
   have any more.
@@ -336,7 +338,7 @@ program needs:
 | Name | What it is |
 |---|---|
 | `struct state_machine_transition` | an entry of the table: an action, and the next state |
-| `struct state_machine` | the address of a table, the numbers of its states, events and actions, and its ends |
+| `struct state_machine` | the first entry of a table and its size, the numbers of its states, events and actions, and its ends |
 | `STATE_MACHINE_REFUSED`, `STATE_MACHINE_MISSING` | the action of an event that is refused on purpose, and of an entry that nobody wrote |
 | `state_machine_step()` | goes to the next state, and gives the action |
 | `state_machine_find()` | gives the entry for a state and an event, or `NULL` when it is refused |
@@ -363,15 +365,16 @@ needs none of the others, and `trial.c` calls the check first:
 | File | What it does |
 |---|---|
 | `status_codes.c` | has a sentence for each answer |
-| `table.c` | tells whether a machine can be used, reads its table as it is written, and finds the first entry that is wrong by itself |
+| `table.c` | tells whether the numbers of a machine are right, reads its table as it is written, and finds the first entry that is wrong by itself |
 | `reach.c` | walks from state to state: which one is never reached, and which one leads to no end? |
 | `check.c` | `state_machine_check()`: looks at what it was given, and asks the two above |
 | `trial.c` | `state_machine_try_changes()`: makes one change after the other in a copy, and runs the program's tests with it |
 
-So `state_machine_check()` first looks at what it was given: the numbers of the machine, its ends,
-and the room. Then `table.c` goes through the entries, and the first wrong one is the answer. When
-all are right, `reach.c` marks each state that events reach from state 0, and then each one from
-which they lead to an end. The first state without a mark is the answer.
+So `state_machine_check()` first looks at what it was given: the numbers of the machine, which have
+to be those of its table, its ends, and the room. Then `table.c` goes through the entries, and the
+first wrong one is the answer. When all are right, `reach.c` marks each state that events reach from
+state 0, and then each one from which they lead to an end. The first state without a mark is the
+answer.
 
 ## Upgrading
 

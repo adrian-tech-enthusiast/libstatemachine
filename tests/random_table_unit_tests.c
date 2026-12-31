@@ -61,7 +61,7 @@
 /**
  * The number of problems, together with STATE_MACHINE_OK.
  */
-#define PROBLEM_COUNT 7
+#define PROBLEM_COUNT (STATE_MACHINE_NO_WAY_TO_AN_END + 1)
 
 /**
  * The fewest tables that must have each problem, and that must have none.
@@ -127,6 +127,13 @@ struct change_marks {
    * @var size_t call_count.
    */
   size_t call_count;
+
+  /**
+   * How often the machine came as it is.
+   *
+   * @var size_t whole_count.
+   */
+  size_t whole_count;
 
   /**
    * How many of them had no change, more than one, or one that came before.
@@ -212,7 +219,7 @@ static struct state_machine_transition pick_right_entry(struct prng *prng, const
  */
 static void fill_machine(struct prng *prng, struct random_machine *random) {
   struct state_machine *machine = &random->machine;
-  machine->table = &random->transitions;
+  machine->first = random->transitions;
   machine->state_count = pick_size(prng, 1, MAX_STATE_COUNT);
   machine->event_count = pick_size(prng, 1, MAX_EVENT_COUNT);
   machine->last_action = pick_number(prng, 1, MAX_LAST_ACTION);
@@ -222,6 +229,7 @@ static void fill_machine(struct prng *prng, struct random_machine *random) {
   random->end_states[1] = pick_size(prng, 0, machine->state_count - 1);
 
   random->entry_count = machine->state_count * machine->event_count;
+  machine->table_size = random->entry_count * sizeof(random->transitions[0]);
   bool is_any = (pick_number(prng, 1, 3) == 1);
   for (size_t i = 0; i < random->entry_count; i++) {
     random->transitions[i] = is_any ? pick_any_entry(prng, machine) : pick_right_entry(prng, machine);
@@ -452,10 +460,11 @@ static size_t find_changed_entry(const struct random_machine *random, const stru
 static bool mark_change(const struct state_machine *machine, void *context) {
   struct change_marks *made = context;
   made->call_count++;
-  if (made->call_count == 1) {
+  if (machine->first == made->random->machine.first) {
+    made->whole_count++;
     return true;
   }
-  const struct state_machine_transition *entries = machine->table;
+  const struct state_machine_transition *entries = machine->first;
   size_t entry = find_changed_entry(made->random, entries);
   if (entry == SIZE_MAX) {
     made->wrong_count++;
@@ -516,7 +525,10 @@ static bool has_right_changes(const struct random_machine *random, enum state_ma
   if (finding.status != status || made.wrong_count > 0) {
     return false;
   }
-  return (status == STATE_MACHINE_OK) ? has_every_change(random, &made) : (made.call_count == 0);
+  if (status != STATE_MACHINE_OK) {
+    return made.call_count == 0;
+  }
+  return made.whole_count == 2 && has_every_change(random, &made);
 }
 
 /**
@@ -556,7 +568,8 @@ static int check_problem_counts(const struct table_tally *tally) {
   printf("Of %d random tables, this many have the problems 0 to %d:", TABLE_COUNT, PROBLEM_COUNT - 1);
   for (size_t i = 0; i < PROBLEM_COUNT; i++) {
     printf(" %zu", tally->problem_counts[i]);
-    if (i != STATE_MACHINE_BAD_ARGUMENT && tally->problem_counts[i] < MIN_TABLE_COUNT) {
+    bool is_about_call = i == STATE_MACHINE_BAD_ARGUMENT || i == STATE_MACHINE_SIZE_WRONG;
+    if (!is_about_call && tally->problem_counts[i] < MIN_TABLE_COUNT) {
       is_each_there = false;
     }
   }

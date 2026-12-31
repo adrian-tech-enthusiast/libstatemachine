@@ -38,45 +38,51 @@ enum state_machine_status {
   STATE_MACHINE_BAD_ARGUMENT = 1,
 
   /**
+   * The size of the table isn't that of its states and events.
+   */
+  STATE_MACHINE_SIZE_WRONG = 2,
+
+  /**
    * Nobody wrote the entry: its action is STATE_MACHINE_MISSING.
    */
-  STATE_MACHINE_ENTRY_MISSING = 2,
+  STATE_MACHINE_ENTRY_MISSING = 3,
 
   /**
    * The action is above last_action, or a number below 0 that isn't STATE_MACHINE_REFUSED.
    */
-  STATE_MACHINE_ACTION_OUTSIDE = 3,
+  STATE_MACHINE_ACTION_OUTSIDE = 4,
 
   /**
    * The next state isn't one of the table.
    */
-  STATE_MACHINE_NEXT_STATE_OUTSIDE = 4,
+  STATE_MACHINE_NEXT_STATE_OUTSIDE = 5,
 
   /**
    * No events lead from state 0 to this state.
    */
-  STATE_MACHINE_NEVER_REACHED = 5,
+  STATE_MACHINE_NEVER_REACHED = 6,
 
   /**
    * No events lead from this state to an end.
    */
-  STATE_MACHINE_NO_WAY_TO_AN_END = 6,
+  STATE_MACHINE_NO_WAY_TO_AN_END = 7,
 
   /**
-   * The test doesn't pass with the table as it is, so it can't tell what a change does.
+   * The test doesn't pass with the table as it is, before the changes or after them, so it can't
+   * tell what a change does.
    */
-  STATE_MACHINE_TEST_FAILS = 7,
+  STATE_MACHINE_TEST_FAILS = 8,
 
   /**
    * The test passes with this change of the table, which isn't in the list of quiet changes.
    */
-  STATE_MACHINE_CHANGE_UNNOTICED = 8,
+  STATE_MACHINE_CHANGE_UNNOTICED = 9,
 
   /**
    * This change is in the list of quiet changes, and the test notices it, or it is no change of
    * this table.
    */
-  STATE_MACHINE_CHANGE_NOT_QUIET = 9,
+  STATE_MACHINE_CHANGE_NOT_QUIET = 10,
 };
 
 /**

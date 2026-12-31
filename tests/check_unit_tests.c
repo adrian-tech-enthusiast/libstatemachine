@@ -194,7 +194,8 @@ static const struct check_case problem_cases[] = {
  */
 static int check_problem(const struct check_case *test) {
   const struct state_machine machine = {
-    .table = &test->transitions,
+    .first = &test->transitions[0][0],
+    .table_size = sizeof(test->transitions),
     .state_count = STATE_COUNT,
     .event_count = EVENT_COUNT,
     .last_action = LAST_ACTION,
@@ -233,7 +234,7 @@ static int check_long_ways(void) {
   // 0 leads to 5, 5 to 4, and so on down to 1.
   const struct state_machine_transition falling[6][1] = {{{1, 5}}, {REFUSED}, {{1, 1}}, {{1, 2}}, {{1, 3}}, {{1, 4}}};
   size_t end_state = 1;
-  struct state_machine machine = {.table = &falling, .state_count = 6, .event_count = 1, .last_action = 1, .end_states = &end_state, .end_count = 1};
+  struct state_machine machine = {.first = &falling[0][0], .table_size = sizeof(falling), .state_count = 6, .event_count = 1, .last_action = 1, .end_states = &end_state, .end_count = 1};
   struct state_machine_transition room[6];
   struct state_machine_finding finding = state_machine_check(&machine, room, sizeof(room));
   bool is_right = is_finding_without_place(&finding, STATE_MACHINE_OK);
@@ -241,7 +242,7 @@ static int check_long_ways(void) {
 
   // 0 leads to 1, 1 to 2, and so on up to 5.
   const struct state_machine_transition rising[6][1] = {{{1, 1}}, {{1, 2}}, {{1, 3}}, {{1, 4}}, {{1, 5}}, {REFUSED}};
-  machine.table = &rising;
+  machine.first = &rising[0][0];
   end_state = 5;
   finding = state_machine_check(&machine, room, sizeof(room));
   is_right = is_finding_without_place(&finding, STATE_MACHINE_OK);
@@ -293,7 +294,7 @@ static const size_t repeated_ends[STATE_COUNT + 1] = {2, 2, 2, 2};
 /**
  * The machine that is right.
  */
-static const struct state_machine right_machine = {&right_transitions, STATE_COUNT, EVENT_COUNT, LAST_ACTION, ends, 1};
+static const struct state_machine right_machine = {&right_transitions[0][0], sizeof(right_transitions), STATE_COUNT, EVENT_COUNT, LAST_ACTION, ends, 1};
 
 /**
  * A machine that is refused.
@@ -326,18 +327,17 @@ struct refusal_case {
  * The machine above, each time with one wrong part, or with too small a room.
  */
 static const struct refusal_case refusal_cases[] = {
-  {"no table", {NULL, STATE_COUNT, EVENT_COUNT, LAST_ACTION, ends, 1}, sizeof(right_transitions)},
-  {"no state", {&right_transitions, 0, EVENT_COUNT, LAST_ACTION, ends, 1}, sizeof(right_transitions)},
-  {"no event", {&right_transitions, STATE_COUNT, 0, LAST_ACTION, ends, 1}, sizeof(right_transitions)},
-  {"no action", {&right_transitions, STATE_COUNT, EVENT_COUNT, 0, ends, 1}, sizeof(right_transitions)},
-  {"more bytes than a size_t can hold", {&right_transitions, SIZE_MAX / 2, SIZE_MAX / 2, LAST_ACTION, ends, 1}, SIZE_MAX},
-  {"no list of ends", {&right_transitions, STATE_COUNT, EVENT_COUNT, LAST_ACTION, NULL, 1}, sizeof(right_transitions)},
-  {"no end", {&right_transitions, STATE_COUNT, EVENT_COUNT, LAST_ACTION, ends, 0}, sizeof(right_transitions)},
-  {"more ends than states", {&right_transitions, STATE_COUNT, EVENT_COUNT, LAST_ACTION, repeated_ends, STATE_COUNT + 1}, sizeof(right_transitions)},
-  {"a wrong end behind a right one", {&right_transitions, STATE_COUNT, EVENT_COUNT, LAST_ACTION, ends, 2}, sizeof(right_transitions)},
-  {"the largest end", {&right_transitions, STATE_COUNT, EVENT_COUNT, LAST_ACTION, &ends[1], 1}, sizeof(right_transitions)},
-  {"an end above the last state", {&right_transitions, STATE_COUNT, EVENT_COUNT, LAST_ACTION, &ends[2], 1}, sizeof(right_transitions)},
-  {"a room that is one byte too small", {&right_transitions, STATE_COUNT, EVENT_COUNT, LAST_ACTION, ends, 1}, sizeof(right_transitions) - 1},
+  {"no table", {NULL, sizeof(right_transitions), STATE_COUNT, EVENT_COUNT, LAST_ACTION, ends, 1}, sizeof(right_transitions)},
+  {"no state", {&right_transitions[0][0], sizeof(right_transitions), 0, EVENT_COUNT, LAST_ACTION, ends, 1}, sizeof(right_transitions)},
+  {"no event", {&right_transitions[0][0], sizeof(right_transitions), STATE_COUNT, 0, LAST_ACTION, ends, 1}, sizeof(right_transitions)},
+  {"no action", {&right_transitions[0][0], sizeof(right_transitions), STATE_COUNT, EVENT_COUNT, 0, ends, 1}, sizeof(right_transitions)},
+  {"no list of ends", {&right_transitions[0][0], sizeof(right_transitions), STATE_COUNT, EVENT_COUNT, LAST_ACTION, NULL, 1}, sizeof(right_transitions)},
+  {"no end", {&right_transitions[0][0], sizeof(right_transitions), STATE_COUNT, EVENT_COUNT, LAST_ACTION, ends, 0}, sizeof(right_transitions)},
+  {"more ends than states", {&right_transitions[0][0], sizeof(right_transitions), STATE_COUNT, EVENT_COUNT, LAST_ACTION, repeated_ends, STATE_COUNT + 1}, sizeof(right_transitions)},
+  {"a wrong end behind a right one", {&right_transitions[0][0], sizeof(right_transitions), STATE_COUNT, EVENT_COUNT, LAST_ACTION, ends, 2}, sizeof(right_transitions)},
+  {"the largest end", {&right_transitions[0][0], sizeof(right_transitions), STATE_COUNT, EVENT_COUNT, LAST_ACTION, &ends[1], 1}, sizeof(right_transitions)},
+  {"an end above the last state", {&right_transitions[0][0], sizeof(right_transitions), STATE_COUNT, EVENT_COUNT, LAST_ACTION, &ends[2], 1}, sizeof(right_transitions)},
+  {"a room that is one byte too small", {&right_transitions[0][0], sizeof(right_transitions), STATE_COUNT, EVENT_COUNT, LAST_ACTION, ends, 1}, sizeof(right_transitions) - 1},
 };
 
 /**
@@ -409,7 +409,7 @@ static int check_rooms_around_table(void) {
   struct state_machine_transition *table = &entries[ENTRY_COUNT];
   memcpy(table, right_transitions, sizeof(right_transitions));
   struct state_machine machine = right_machine;
-  machine.table = table;
+  machine.first = table;
   int failures = check_room_at(&machine, entries, STATE_MACHINE_OK, "a room right before the table");
   failures += check_room_at(&machine, &entries[2 * ENTRY_COUNT], STATE_MACHINE_OK, "a room right behind the table");
   failures += check_room_at(&machine, &entries[1], STATE_MACHINE_BAD_ARGUMENT, "a room that ends in the first entry of the table");
@@ -440,6 +440,53 @@ static int check_rooms_in_machine(void) {
   return failures + check_room_at(&machine, &two_ends[1], STATE_MACHINE_BAD_ARGUMENT, "a room in the list of ends");
 }
 
+/**
+ * Check a table whose size is wrong. It is told before the ends and the room are looked at.
+ *
+ * @return int
+ *   0 when the check passed, otherwise 1.
+ */
+static int check_wrong_size(void) {
+  struct state_machine machine = right_machine;
+  machine.table_size--;
+  machine.end_count = 0;
+  struct state_machine_finding finding = state_machine_check(&machine, NULL, 0);
+  bool is_right = is_finding_without_place(&finding, STATE_MACHINE_SIZE_WRONG);
+  return unit_test_report(SUBJECT, is_right, "a wrong size comes before a wrong end and a missing room");
+}
+
+/**
+ * Check two right tables whose counts are swapped. The size is the same, and the next states tell.
+ *
+ * @return int
+ *   The number of checks that failed.
+ */
+static int check_swapped_counts(void) {
+  // Two states and three events, read as three states: no next state is the largest of them.
+  size_t first_state = 0;
+  const struct state_machine_transition wide[2][3] = {{{1, 1}, {1, 0}, REFUSED}, {{1, 0}, {2, 1}, {2, 0}}};
+  struct state_machine_transition room[6];
+  struct state_machine machine = {.first = &wide[0][0], .table_size = sizeof(wide), .state_count = 2, .event_count = 3, .last_action = 2, .end_states = &first_state, .end_count = 1};
+  struct state_machine_finding finding = state_machine_check(&machine, room, sizeof(room));
+  bool was_right = (finding.status == STATE_MACHINE_OK);
+  machine.state_count = 3;
+  machine.event_count = 2;
+  finding = state_machine_check(&machine, room, sizeof(room));
+  bool is_told = finding.status == STATE_MACHINE_NEVER_REACHED && finding.state == 2;
+  int failures = unit_test_report(SUBJECT, was_right && is_told, "swapped counts of a table with more events than states");
+
+  // Three states and two events, read as two states: the largest state is somebody's next one.
+  const struct state_machine_transition tall[3][2] = {{{1, 1}, {1, 0}}, {{1, 2}, REFUSED}, {{1, 0}, {2, 1}}};
+  machine.first = &tall[0][0];
+  finding = state_machine_check(&machine, room, sizeof(room));
+  was_right = (finding.status == STATE_MACHINE_OK);
+  machine.state_count = 2;
+  machine.event_count = 3;
+  finding = state_machine_check(&machine, room, sizeof(room));
+  is_told = finding.status == STATE_MACHINE_NEXT_STATE_OUTSIDE && finding.transition.next_state == 2;
+  return failures + unit_test_report(SUBJECT, was_right && is_told, "swapped counts of a table with more states than events");
+}
+
 /** {@inheritdoc} */
 int run_check_unit_tests(void) {
   int failures = check_problems();
@@ -447,5 +494,7 @@ int run_check_unit_tests(void) {
   failures += check_refusals();
   failures += check_rooms_around_table();
   failures += check_rooms_in_machine();
+  failures += check_wrong_size();
+  failures += check_swapped_counts();
   return failures;
 }

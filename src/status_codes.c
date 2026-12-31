@@ -27,6 +27,8 @@ const char* state_machine_status_text(enum state_machine_status status) {
       return "Nothing is wrong.";
     case STATE_MACHINE_BAD_ARGUMENT:
       return "The call is wrong, so nothing was looked at.";
+    case STATE_MACHINE_SIZE_WRONG:
+      return "The size of the table isn't that of its states and events.";
     case STATE_MACHINE_ENTRY_MISSING:
       return "Nobody wrote this entry of the table.";
     case STATE_MACHINE_ACTION_OUTSIDE:

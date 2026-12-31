@@ -250,9 +250,10 @@ static size_t compare_step(struct prng *prng, const struct state_machine *machin
  */
 static void compare_table(struct prng *prng, struct step_tally *tally) {
   struct state_machine_transition transitions[MAX_STATE_COUNT * MAX_EVENT_COUNT];
-  struct state_machine machine = {.table = &transitions};
+  struct state_machine machine = {.first = transitions};
   machine.state_count = pick_size(prng, 1, MAX_STATE_COUNT);
   machine.event_count = pick_size(prng, 1, MAX_EVENT_COUNT);
+  machine.table_size = machine.state_count * machine.event_count * sizeof(transitions[0]);
   struct rule_list list;
   write_random_table(prng, transitions, &machine, &list);
 

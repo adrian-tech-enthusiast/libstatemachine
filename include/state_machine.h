@@ -78,20 +78,26 @@ struct state_machine_transition {
 };
 
 /**
- * A machine: a table and its size. A program that only steps needs the first three fields, and the
- * others are for state_machine_check.h.
+ * A machine: a table and its size. A program that only steps needs the first four fields, and the
+ * last three are for state_machine_check.h.
  */
 struct state_machine {
 
   /**
-   * The address of the whole table: &transitions for an array
+   * The first entry of the table: &transitions[0][0] for an array
    * struct state_machine_transition transitions[STATE_COUNT][EVENT_COUNT].
    *
-   * The compiler takes any other address too, and then the machine reads what is there.
-   *
-   * @var const void *table.
+   * @var const struct state_machine_transition *first.
    */
-  const void *table;
+  const struct state_machine_transition *first;
+
+  /**
+   * The size of the whole table in bytes: sizeof(transitions). Nothing behind it is read, whatever
+   * the two counts say.
+   *
+   * @var size_t table_size.
+   */
+  size_t table_size;
 
   /**
    * The number of states. They are 0 to state_count - 1, and a machine starts in state 0.
@@ -149,17 +155,22 @@ struct state_machine {
  *   of the table, or when there is no machine or no table.
  */
 static inline const struct state_machine_transition* state_machine_find(const struct state_machine *machine, size_t state, size_t event) {
-  if (machine == NULL || machine->table == NULL) {
+  if (machine == NULL || machine->first == NULL) {
     return NULL;
   }
   if (state >= machine->state_count || event >= machine->event_count) {
     return NULL;
   }
 
+  // The two counts can be wrong, and the size of the table isn't.
+  size_t position = (state * machine->event_count) + event;
+  if (position >= machine->table_size / sizeof(struct state_machine_transition)) {
+    return NULL;
+  }
+
   // C lets no pointer to an entry go on from one row into the next. The bytes of the whole table
   // can be counted through, so the place is found with them.
-  size_t position = (state * machine->event_count) + event;
-  const unsigned char *bytes = machine->table;
+  const unsigned char *bytes = (const unsigned char*)machine->first;
   const void *place = bytes + (position * sizeof(struct state_machine_transition));
   const struct state_machine_transition *transition = place;
   return (transition->action < 1) ? NULL : transition;
