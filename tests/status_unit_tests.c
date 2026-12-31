@@ -56,6 +56,7 @@ struct status_case {
 static const struct status_case status_cases[] = {
   {"the sentence of STATE_MACHINE_OK", STATE_MACHINE_OK, "Nothing is wrong."},
   {"the sentence of STATE_MACHINE_BAD_ARGUMENT", STATE_MACHINE_BAD_ARGUMENT, "The call is wrong, so nothing was looked at."},
+  {"the sentence of STATE_MACHINE_SIZE_WRONG", STATE_MACHINE_SIZE_WRONG, "The size of the table isn't that of its states and events."},
   {"the sentence of STATE_MACHINE_ENTRY_MISSING", STATE_MACHINE_ENTRY_MISSING, "Nobody wrote this entry of the table."},
   {"the sentence of STATE_MACHINE_ACTION_OUTSIDE", STATE_MACHINE_ACTION_OUTSIDE, "The action of this entry isn't one of the machine."},
   {"the sentence of STATE_MACHINE_NEXT_STATE_OUTSIDE", STATE_MACHINE_NEXT_STATE_OUTSIDE, "The next state of this entry isn't one of the table."},
@@ -64,7 +65,7 @@ static const struct status_case status_cases[] = {
   {"the sentence of STATE_MACHINE_TEST_FAILS", STATE_MACHINE_TEST_FAILS, "The test doesn't pass with the table as it is."},
   {"the sentence of STATE_MACHINE_CHANGE_UNNOTICED", STATE_MACHINE_CHANGE_UNNOTICED, "The test doesn't notice this change of the entry."},
   {"the sentence of STATE_MACHINE_CHANGE_NOT_QUIET", STATE_MACHINE_CHANGE_NOT_QUIET, "This change is in the list of quiet changes, but it is noticed, or the table has no such change."},
-  {"the sentence of the number behind the last status", (enum state_machine_status)10, "This number is no status of libstatemachine."},
+  {"the sentence of the number behind the last status", (enum state_machine_status)11, "This number is no status of libstatemachine."},
 };
 
 /** {@inheritdoc} */

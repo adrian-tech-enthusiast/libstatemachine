@@ -11,6 +11,7 @@ say more, and the compiler reports each of these calls:
 |---|---|
 | A state, an event and each count is an `int` | It is a `size_t`: the variable of the state, the array of the ends, and the fields of the structs. An action stays an `int` |
 | `state_machine_step(&machine, &state, event)` | `state_machine_step(&machine, event, &state)` |
+| `.table = &transitions` | `.first = &transitions[0][0], .table_size = sizeof(transitions)` |
 | `finding.problem`, `enum state_machine_problem` | `finding.status`, `enum state_machine_status` |
 | `STATE_MACHINE_NO_PROBLEM`, `STATE_MACHINE_NOT_CHECKED` | `STATE_MACHINE_OK`, `STATE_MACHINE_BAD_ARGUMENT` |
 | `state_machine_check(&machine, marks, sizeof(marks))` | `state_machine_check(&machine, &room[0][0], sizeof(room))`, with a second array of the type of the table |
@@ -21,6 +22,8 @@ The compiler says nothing about these:
 
 - **`STATE_MACHINE_NONE` is `SIZE_MAX` now,** and was -1. A program that compares with the name works
   as before. One that prints the state or the event needs `%zu`.
+- **The numbers of the answers have changed,** because `STATE_MACHINE_SIZE_WRONG` is new: the size of
+  the table isn't that of its states and events. The names say what they said before.
 - **More ends than states are refused.** Version 2 took a list that names one end several times.
 - **The changes come after the check.** Version 2 also made them for a table with a state that is
   never reached, or that has no way to an end. Version 3 answers with that problem.

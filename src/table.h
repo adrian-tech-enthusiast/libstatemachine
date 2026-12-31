@@ -15,9 +15,9 @@
 
 /**
  * @file table.h
- * @brief What the other files of src/ ask: whether a machine can be used, the size of its table,
- *   its states, its entries as they are written, also those that refuse, and the first one that
- *   is wrong by itself.
+ * @brief What the other files of src/ ask: whether the numbers of a machine are right, its states,
+ *   its entries as they are written, also those that refuse, and the first one that is wrong by
+ *   itself.
  */
 
 #ifndef TABLE_H
@@ -39,16 +39,17 @@
 struct state_machine_finding state_machine_internal_make_finding(enum state_machine_status status);
 
 /**
- * Tell whether a machine can be used. check.c looks at its ends.
+ * Look at what a machine says about its table. check.c looks at its ends.
  *
  * @param const struct state_machine *machine
  *   The machine, or NULL.
  *
- * @return bool
- *   True when there is a table, the numbers of its states, its events and its actions are at
- *   least 1, and a size_t can hold its size in bytes.
+ * @return enum state_machine_status
+ *   STATE_MACHINE_OK when its numbers are right: the machine is usable. STATE_MACHINE_BAD_ARGUMENT
+ *   without a machine or a table, or when the number of its states, its events or its actions is
+ *   below 1. STATE_MACHINE_SIZE_WRONG when the size isn't that of the states and events.
  */
-bool state_machine_internal_is_usable(const struct state_machine *machine);
+enum state_machine_status state_machine_internal_check_numbers(const struct state_machine *machine);
 
 /**
  * Give the number of entries.
@@ -60,17 +61,6 @@ bool state_machine_internal_is_usable(const struct state_machine *machine);
  *   The number.
  */
 size_t state_machine_internal_table_count_entries(const struct state_machine *machine);
-
-/**
- * Give the size of the table.
- *
- * @param const struct state_machine *machine
- *   A machine that is usable.
- *
- * @return size_t
- *   Its bytes.
- */
-size_t state_machine_internal_table_size(const struct state_machine *machine);
 
 /**
  * Tell whether a state is one of the table.

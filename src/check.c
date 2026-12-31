@@ -67,7 +67,7 @@ static bool has_right_ends(const struct state_machine *machine) {
  *   True when it is.
  */
 static bool is_usable_room(const struct state_machine *machine, const struct state_machine_transition *room, size_t room_size) {
-  size_t table_size = state_machine_internal_table_size(machine);
+  size_t table_size = machine->table_size;
   if (room == NULL || room_size < table_size) {
     return false;
   }
@@ -78,12 +78,16 @@ static bool is_usable_room(const struct state_machine *machine, const struct sta
   if (allocator_blocks_overlap(room, table_size, machine->end_states, end_size) != 0) {
     return false;
   }
-  return allocator_blocks_overlap(room, table_size, machine->table, table_size) == 0;
+  return allocator_blocks_overlap(room, table_size, machine->first, table_size) == 0;
 }
 
 /** {@inheritdoc} */
 struct state_machine_finding state_machine_check(const struct state_machine *machine, struct state_machine_transition *room, size_t room_size) {
-  if (!state_machine_internal_is_usable(machine) || !has_right_ends(machine) || !is_usable_room(machine, room, room_size)) {
+  enum state_machine_status status = state_machine_internal_check_numbers(machine);
+  if (status != STATE_MACHINE_OK) {
+    return state_machine_internal_make_finding(status);
+  }
+  if (!has_right_ends(machine) || !is_usable_room(machine, room, room_size)) {
     return state_machine_internal_make_finding(STATE_MACHINE_BAD_ARGUMENT);
   }
   struct state_machine_finding finding = state_machine_internal_table_find_problem(machine);

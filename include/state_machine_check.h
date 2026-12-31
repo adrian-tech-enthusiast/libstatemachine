@@ -161,9 +161,12 @@ struct state_machine_trial {
  * Check a table: every entry, whether state 0 leads to each state, and whether each state leads to
  * an end. It stops at the first problem.
  *
- * The entries come first, state by state and event by event, and in each of them the action before
- * the next state. Then come the states that are never reached, and then those without a way to an
- * end.
+ * The size comes first. Then come the entries, state by state and event by event, and in each of
+ * them the action before the next state. Then come the states that are never reached, and then
+ * those without a way to an end.
+ *
+ * Two counts that are swapped are always found, although the size stays the same: a next state is
+ * outside then, or a state is never reached.
  *
  * @param const struct state_machine *machine
  *   The machine, with all of its fields.
@@ -175,9 +178,9 @@ struct state_machine_trial {
  *
  * @return struct state_machine_finding
  *   The first problem, or STATE_MACHINE_OK. STATE_MACHINE_BAD_ARGUMENT when a pointer is NULL, a
- *   number of the machine is below 1, a size_t can't hold the bytes of the table, an end is outside
- *   of the table, there are more ends than states, the room is smaller than the table, or it shares
- *   memory with the machine, its table or its ends.
+ *   number of the machine is below 1, an end isn't one of the states, there are more ends than
+ *   states, the room is smaller than the table, or it shares memory with the machine, its table or
+ *   its ends.
  */
 struct state_machine_finding state_machine_check(const struct state_machine *machine, struct state_machine_transition *room, size_t room_size);
 
@@ -191,7 +194,9 @@ struct state_machine_finding state_machine_check(const struct state_machine *mac
  *
  * The test runs once with the table as it is, and has to pass. Then it runs once for each change,
  * and has to fail, but for the changes in the list of the trial. A right table has at least one
- * change, so a test that passes was really tried.
+ * change, so a test that passes was really tried. At the end it runs once more with the table as it
+ * is, and has to pass again: a test that leaves something behind in its context can fail in every
+ * later call, and would "notice" each change.
  *
  * @see https://doi.org/10.1109/C-M.1978.218136 DeMillo, Lipton and Sayward, "Hints on Test Data
  *   Selection: Help for the Practicing Programmer", 1978: mutation testing.

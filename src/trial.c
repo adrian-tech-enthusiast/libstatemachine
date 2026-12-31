@@ -243,7 +243,7 @@ static enum state_machine_status try_change(const struct state_machine *changed,
  */
 static struct state_machine_finding try_entry(const struct state_machine *machine, const struct state_machine_trial *trial, struct state_machine_transition *room, size_t entry) {
   struct state_machine changed = *machine;
-  changed.table = room;
+  changed.first = room;
   struct state_machine_change change = {.state = entry / machine->event_count, .event = entry % machine->event_count};
   size_t change_count = count_entry_changes(machine, entry);
   for (size_t i = 0; i < change_count; i++) {
@@ -259,7 +259,8 @@ static struct state_machine_finding try_entry(const struct state_machine *machin
 }
 
 /**
- * Run the test with the table as it is, and then with each change of each entry.
+ * Run the test with the table as it is, then with each change of each entry, and once more with the
+ * table as it is.
  *
  * @param const struct state_machine *machine
  *   The machine, whose table is right.
@@ -279,6 +280,11 @@ static struct state_machine_finding try_entries(const struct state_machine *mach
   size_t entry_count = state_machine_internal_table_count_entries(machine);
   for (size_t entry = 0; entry < entry_count && finding.status == STATE_MACHINE_OK; entry++) {
     finding = try_entry(machine, trial, room, entry);
+  }
+
+  // A test that leaves something behind can fail in every later call, and "notice" each change.
+  if (finding.status == STATE_MACHINE_OK && !trial->passes(machine, trial->context)) {
+    return state_machine_internal_make_finding(STATE_MACHINE_TEST_FAILS);
   }
   return finding;
 }
@@ -314,11 +320,11 @@ static bool is_usable_trial(const struct state_machine_trial *trial, const struc
 /** {@inheritdoc} */
 struct state_machine_finding state_machine_try_changes(const struct state_machine *machine, const struct state_machine_trial *trial, struct state_machine_transition *room, size_t room_size) {
   // The trial comes before the check, which already writes into the room.
-  if (!state_machine_internal_is_usable(machine)) {
-    return state_machine_internal_make_finding(STATE_MACHINE_BAD_ARGUMENT);
+  enum state_machine_status status = state_machine_internal_check_numbers(machine);
+  if (status != STATE_MACHINE_OK) {
+    return state_machine_internal_make_finding(status);
   }
-  size_t table_size = state_machine_internal_table_size(machine);
-  if (!is_usable_trial(trial, room, table_size)) {
+  if (!is_usable_trial(trial, room, machine->table_size)) {
     return state_machine_internal_make_finding(STATE_MACHINE_BAD_ARGUMENT);
   }
   struct state_machine_finding finding = state_machine_check(machine, room, room_size);
@@ -328,6 +334,6 @@ struct state_machine_finding state_machine_try_changes(const struct state_machin
   if (finding.status != STATE_MACHINE_OK) {
     return finding;
   }
-  memcpy(room, machine->table, table_size);
+  memcpy(room, machine->first, machine->table_size);
   return try_entries(machine, trial, room);
 }

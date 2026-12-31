@@ -20,7 +20,6 @@
  */
 
 #include <stdbool.h>
-#include <stdint.h>
 #include "table.h"
 
 /** {@inheritdoc} */
@@ -31,25 +30,25 @@ struct state_machine_finding state_machine_internal_make_finding(enum state_mach
 }
 
 /** {@inheritdoc} */
-bool state_machine_internal_is_usable(const struct state_machine *machine) {
-  if (machine == NULL || machine->table == NULL) {
-    return false;
+enum state_machine_status state_machine_internal_check_numbers(const struct state_machine *machine) {
+  if (machine == NULL || machine->first == NULL) {
+    return STATE_MACHINE_BAD_ARGUMENT;
   }
   if (machine->state_count == 0 || machine->event_count == 0 || machine->last_action < 1) {
-    return false;
+    return STATE_MACHINE_BAD_ARGUMENT;
   }
-  size_t largest_state_count = SIZE_MAX / sizeof(struct state_machine_transition) / machine->event_count;
-  return machine->state_count <= largest_state_count;
+
+  // Divisions, because the product of two wrong counts can be more than a size_t holds.
+  size_t entry_count = machine->table_size / sizeof(struct state_machine_transition);
+  size_t entry_rest = machine->table_size % sizeof(struct state_machine_transition);
+  size_t row_rest = entry_count % machine->event_count;
+  bool is_right = entry_rest == 0 && row_rest == 0 && entry_count / machine->event_count == machine->state_count;
+  return is_right ? STATE_MACHINE_OK : STATE_MACHINE_SIZE_WRONG;
 }
 
 /** {@inheritdoc} */
 size_t state_machine_internal_table_count_entries(const struct state_machine *machine) {
   return machine->state_count * machine->event_count;
-}
-
-/** {@inheritdoc} */
-size_t state_machine_internal_table_size(const struct state_machine *machine) {
-  return state_machine_internal_table_count_entries(machine) * sizeof(struct state_machine_transition);
 }
 
 /** {@inheritdoc} */
@@ -60,7 +59,7 @@ bool state_machine_internal_table_has_state(const struct state_machine *machine,
 /** {@inheritdoc} */
 struct state_machine_transition state_machine_internal_table_read(const struct state_machine *machine, size_t entry) {
   // The place is counted in bytes, for the reason that state_machine_find() gives.
-  const unsigned char *bytes = machine->table;
+  const unsigned char *bytes = (const unsigned char*)machine->first;
   const void *place = bytes + (entry * sizeof(struct state_machine_transition));
   const struct state_machine_transition *transition = place;
   return *transition;
