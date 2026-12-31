@@ -37,6 +37,12 @@ const char* state_machine_status_text(enum state_machine_status status) {
       return "No events lead from state 0 to this state.";
     case STATE_MACHINE_NO_WAY_TO_AN_END:
       return "No events lead from this state to an end.";
+    case STATE_MACHINE_TEST_FAILS:
+      return "The test doesn't pass with the table as it is.";
+    case STATE_MACHINE_CHANGE_UNNOTICED:
+      return "The test doesn't notice this change of the entry.";
+    case STATE_MACHINE_CHANGE_NOT_QUIET:
+      return "This change is in the list of quiet changes, but it is noticed, or the table has no such change.";
     default:
       return "This number is no status of libstatemachine.";
   }

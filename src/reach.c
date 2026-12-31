@@ -27,6 +27,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include "reach.h"
+#include "table.h"
 
 /**
  * Mark the states that come next after one state.
@@ -200,7 +201,7 @@ static size_t find_state_without_end(const struct state_machine *machine, unsign
 
 /** {@inheritdoc} */
 struct state_machine_finding state_machine_internal_find_state_problem(const struct state_machine *machine, unsigned char *marks) {
-  struct state_machine_finding finding = {.status = STATE_MACHINE_OK, .state = STATE_MACHINE_NONE, .event = STATE_MACHINE_NONE};
+  struct state_machine_finding finding = state_machine_internal_make_finding(STATE_MACHINE_OK);
   finding.state = find_state_never_reached(machine, marks);
   if (finding.state != STATE_MACHINE_NONE) {
     finding.status = STATE_MACHINE_NEVER_REACHED;

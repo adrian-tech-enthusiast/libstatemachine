@@ -26,9 +26,8 @@
  * - A machine holds no state. The state is a variable of the program. So a machine can be const,
  *   and many runs and threads can share it.
  * - Nothing is allocated, and nothing is printed.
- * - A table can be tested itself. state_machine_check() finds what is wrong with it, and
- *   state_machine_make_change() makes copies with one wrong entry each: a test that notices none of
- *   them doesn't look at that entry.
+ * - Every function here is static inline, so a program that only steps doesn't link the library.
+ * - state_machine_check.h tests a table itself. Your tests need it, and your program doesn't.
  *
  * The program numbers its states and events from 0, and its actions from 1, best with an enum for
  * each.
@@ -42,8 +41,6 @@
 #define STATE_MACHINE_H
 
 #include <stddef.h>
-#include <stdint.h>
-#include "state_machine_status_codes.h"
 
 /**
  * The action of an entry that the table doesn't have, which refuses the event.
@@ -58,11 +55,6 @@
  * The action of an event that is refused on purpose.
  */
 #define STATE_MACHINE_REFUSED (-1)
-
-/**
- * What a finding has in place of a state or an event when there is none.
- */
-#define STATE_MACHINE_NONE SIZE_MAX
 
 /**
  * An entry of the table: what a state does with an event.
@@ -86,7 +78,8 @@ struct state_machine_transition {
 };
 
 /**
- * A machine: a table and its size.
+ * A machine: a table and its size. A program that only steps needs the first three fields, and the
+ * others are for state_machine_check.h.
  */
 struct state_machine {
 
@@ -115,12 +108,10 @@ struct state_machine {
   size_t event_count;
 
   /**
-   * The largest action. They are 1 to last_action. Only the check and the changes read it. A
-   * program that only steps can leave it out, and then it is 0: those refuse the machine, as they
-   * do with every count of 0.
+   * The largest action. They are 1 to last_action.
    *
    * The library can't know that this number is too large: two tables can share the actions of one
-   * enum. The changes then try actions that no entry can have.
+   * enum. state_machine_try_changes() then tries actions that no entry can have.
    *
    * @var int last_action.
    */
@@ -129,9 +120,6 @@ struct state_machine {
   /**
    * The states in which a run may end. A machine that runs for ever names state 0: the check then
    * says whether it can always get back to its start.
-   *
-   * Only the check reads them, and it refuses a machine without one. A program that only steps can
-   * leave them out.
    *
    * @var const size_t *end_states.
    */
@@ -143,88 +131,6 @@ struct state_machine {
    * @var size_t end_count.
    */
   size_t end_count;
-};
-
-/**
- * The first problem of a table, and where it is.
- */
-struct state_machine_finding {
-
-  /**
-   * The problem, or STATE_MACHINE_OK.
-   *
-   * @var enum state_machine_status status.
-   */
-  enum state_machine_status status;
-
-  /**
-   * The state that it is about; STATE_MACHINE_NONE when it is about none.
-   *
-   * @var size_t state.
-   */
-  size_t state;
-
-  /**
-   * The event that it is about; STATE_MACHINE_NONE when it is about none, or about the whole state.
-   *
-   * @var size_t event.
-   */
-  size_t event;
-};
-
-/**
- * Room for the copy of a table.
- */
-struct state_machine_room {
-
-  /**
-   * The entries. A copy goes into the first state_count * event_count of them, and the others stay
-   * as they are.
-   *
-   * @var struct state_machine_transition *entries.
-   */
-  struct state_machine_transition *entries;
-
-  /**
-   * How many there are.
-   *
-   * @var size_t entry_count.
-   */
-  size_t entry_count;
-};
-
-/**
- * A copy of a machine with one entry changed.
- */
-struct state_machine_change {
-
-  /**
-   * The machine. Its table is in the room that the caller gave.
-   *
-   * @var struct state_machine machine.
-   */
-  struct state_machine machine;
-
-  /**
-   * The state of the entry that is changed.
-   *
-   * @var size_t state.
-   */
-  size_t state;
-
-  /**
-   * Its event.
-   *
-   * @var size_t event.
-   */
-  size_t event;
-
-  /**
-   * What the entry says now.
-   *
-   * @var struct state_machine_transition transition.
-   */
-  struct state_machine_transition transition;
 };
 
 /**
@@ -288,71 +194,5 @@ static inline int state_machine_step(const struct state_machine *machine, size_t
   *state = transition->next_state;
   return transition->action;
 }
-
-/**
- * Check a table: every entry, whether state 0 leads to each state, and whether each state leads to
- * an end. It is for a program's tests, and stops at the first problem.
- *
- * The entries come first, state by state and event by event, and in each of them the action before
- * the next state. Then come the states that are never reached, and then those without a way to an
- * end.
- *
- * @param const struct state_machine *machine
- *   The machine, with its last_action and its end_states.
- * @param unsigned char *marks
- *   Room for one mark per state, which the function writes to.
- * @param size_t mark_count
- *   How many marks fit, at least state_count. The function uses only the first state_count of them.
- *
- * @return struct state_machine_finding
- *   The first problem, or STATE_MACHINE_OK. STATE_MACHINE_BAD_ARGUMENT when a pointer is NULL, a
- *   number of the machine is below 1, a size_t can't hold the bytes of the table, an end is outside
- *   of the table, there are more ends than states, there are too few marks, or the marks that it
- *   uses share memory with the machine, its table or its ends.
- */
-struct state_machine_finding state_machine_check(const struct state_machine *machine, unsigned char *marks, size_t mark_count);
-
-/**
- * Count the changes that can be made to a table, one at a time.
- *
- * - An entry that accepts can be missing, have each other action, or go to each other state.
- * - An event that is refused on purpose can have each action, and the state stays the same. It
- *   isn't made a missing one, because both refuse.
- *
- * @param const struct state_machine *machine
- *   The machine.
- *
- * @return size_t
- *   The number of changes. 0 when the machine is NULL or has no table, it has no states, no events
- *   or no actions, an entry is wrong, or a size_t can't hold what the table needs.
- *
- *   A right table has at least one change, so 0 always means that the machine was refused. Look at
- *   it before a loop over the changes: a loop that never runs tests nothing, and passes.
- */
-size_t state_machine_count_changes(const struct state_machine *machine);
-
-/**
- * Copy a machine, and make one of the changes to its table. The machine itself stays as it is.
- *
- * @see https://doi.org/10.1109/C-M.1978.218136 DeMillo, Lipton and Sayward, "Hints on Test Data
- *   Selection: Help for the Practicing Programmer", 1978: mutation testing.
- *
- * @param const struct state_machine *machine
- *   The machine.
- * @param size_t number
- *   The number of the change, from 0. It has to be below what state_machine_count_changes() gives.
- * @param const struct state_machine_room *room
- *   Room for the copy of the table. The changed machine is valid until the room is used again.
- * @param struct state_machine_change *change_out
- *   Receives the machine, and which entry is changed.
- *
- * @return enum state_machine_status
- *   STATE_MACHINE_OK, or STATE_MACHINE_BAD_ARGUMENT when a pointer is NULL, the number is too
- *   large, the room is too small, or the table has no changes. The second one also when the call
- *   would destroy something: when the copy or the change shares memory with the machine, its table,
- *   its ends, the struct of the room or the other one. The entries of the room behind the copy may
- *   lie anywhere. Without a STATE_MACHINE_OK, nothing is written.
- */
-enum state_machine_status state_machine_make_change(const struct state_machine *machine, size_t number, const struct state_machine_room *room, struct state_machine_change *change_out);
 
 #endif // STATE_MACHINE_H

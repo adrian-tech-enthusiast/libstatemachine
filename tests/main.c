@@ -20,13 +20,13 @@
 
 #include <stddef.h>
 #include <test.h>
-#include "change_unit_tests.h"
 #include "check_unit_tests.h"
 #include "random_table_unit_tests.h"
 #include "random_unit_tests.h"
 #include "status_unit_tests.h"
 #include "step_unit_tests.h"
 #include "table_unit_tests.h"
+#include "trial_unit_tests.h"
 
 /**
  * Run every group of tests.
@@ -41,7 +41,7 @@ int main(void) {
     {"a table as it is written", run_table_unit_tests},
     {"the check", run_check_unit_tests},
     {"the sentences of the answers", run_status_unit_tests},
-    {"the changes", run_change_unit_tests},
+    {"the changes", run_trial_unit_tests},
     {"the check and the changes of random tables", run_random_table_unit_tests},
   };
 

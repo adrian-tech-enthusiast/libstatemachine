@@ -21,7 +21,7 @@
 
 #include <stdbool.h>
 #include <stddef.h>
-#include "memory.h"
+#include <allocator.h>
 #include "reach.h"
 #include "table.h"
 
@@ -53,37 +53,45 @@ static bool has_right_ends(const struct state_machine *machine) {
 }
 
 /**
- * Tell whether there is a mark for each state, outside of the machine, its table and its ends.
+ * Tell whether a room is as large as the table, and shares no memory with the machine, its table
+ * and its ends.
  *
  * @param const struct state_machine *machine
- *   A machine that is usable.
- * @param const unsigned char *marks
- *   The marks, or NULL.
- * @param size_t mark_count
- *   Their number.
+ *   A machine that is usable, with right ends.
+ * @param const struct state_machine_transition *room
+ *   The room, or NULL.
+ * @param size_t room_size
+ *   Its size in bytes.
  *
  * @return bool
- *   True when there is.
+ *   True when it is.
  */
-static bool has_marks_for_states(const struct state_machine *machine, const unsigned char *marks, size_t mark_count) {
-  if (marks == NULL || mark_count < machine->state_count) {
+static bool is_usable_room(const struct state_machine *machine, const struct state_machine_transition *room, size_t room_size) {
+  size_t table_size = state_machine_internal_table_size(machine);
+  if (room == NULL || room_size < table_size) {
     return false;
   }
-  return !state_machine_internal_shares_memory(machine, marks, machine->state_count);
+  if (allocator_blocks_overlap(room, table_size, machine, sizeof(*machine)) != 0) {
+    return false;
+  }
+  size_t end_size = machine->end_count * sizeof(*machine->end_states);
+  if (allocator_blocks_overlap(room, table_size, machine->end_states, end_size) != 0) {
+    return false;
+  }
+  return allocator_blocks_overlap(room, table_size, machine->table, table_size) == 0;
 }
 
 /** {@inheritdoc} */
-struct state_machine_finding state_machine_check(const struct state_machine *machine, unsigned char *marks, size_t mark_count) {
-  struct state_machine_finding finding = {.status = STATE_MACHINE_BAD_ARGUMENT, .state = STATE_MACHINE_NONE, .event = STATE_MACHINE_NONE};
-  if (!state_machine_internal_is_usable(machine) || !has_right_ends(machine)) {
-    return finding;
+struct state_machine_finding state_machine_check(const struct state_machine *machine, struct state_machine_transition *room, size_t room_size) {
+  if (!state_machine_internal_is_usable(machine) || !has_right_ends(machine) || !is_usable_room(machine, room, room_size)) {
+    return state_machine_internal_make_finding(STATE_MACHINE_BAD_ARGUMENT);
   }
-  if (!has_marks_for_states(machine, marks, mark_count)) {
-    return finding;
-  }
-  finding = state_machine_internal_table_find_problem(machine);
+  struct state_machine_finding finding = state_machine_internal_table_find_problem(machine);
   if (finding.status != STATE_MACHINE_OK) {
     return finding;
   }
+
+  // One byte is a mark, and a room for the whole table has more bytes than the table has states.
+  unsigned char *marks = (unsigned char*)room;
   return state_machine_internal_find_state_problem(machine, marks);
 }
