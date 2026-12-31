@@ -36,7 +36,8 @@ Parsers, network protocols and the menus of a device work in the same way.
 - **It costs next to nothing:** the step stands in the header, and the compiler puts it into your
   loop. A program that only steps links nothing.
 - **It checks your table:** `state_machine_check()` finds an entry that is missing, a number that is
-  wrong, a state that is never reached and one that leads to no end.
+  wrong, a state that is never reached and one that leads to no end. `state_machine_status_text()`
+  has a sentence for each.
 - **It checks your tests:** `state_machine_make_change()` gives you copies of the table with one
   wrong entry each. When your tests still pass, they don't look at that entry.
 - **One table for many:** a machine holds no state. A thousand orders, or a thousand threads, can
@@ -143,8 +144,8 @@ static const struct state_machine order_machine = {
   .event_count = ON_COUNT,
 };
 
-static void take_event(int *state, int event) {
-  int action = state_machine_step(&order_machine, state, event);
+static void take_event(enum order_event event, size_t *state) {
+  int action = state_machine_step(&order_machine, event, state);
   switch (action) {
     case ACTION_THANK:
       printf("Thank you for your payment.\n");
@@ -164,11 +165,11 @@ static void take_event(int *state, int event) {
 }
 
 int main(void) {
-  int state = STATE_NEW;
-  take_event(&state, ON_SEND);
-  take_event(&state, ON_PAY);
-  take_event(&state, ON_SEND);
-  take_event(&state, ON_CANCEL);
+  size_t state = STATE_NEW;
+  take_event(ON_SEND, &state);
+  take_event(ON_PAY, &state);
+  take_event(ON_SEND, &state);
+  take_event(ON_CANCEL, &state);
   return 0;
 }
 ```
@@ -184,8 +185,8 @@ That isn't possible now.
 
 ### Good to know
 
-- **The state is an `int`,** also when you have an enum for it, because `state_machine_step()`
-  writes the next one into it. The ends are an array of `int` too. State 0 is where a machine
+- **The state is a `size_t`,** also when you have an enum for it, because `state_machine_step()`
+  writes the next one into it. The ends are an array of `size_t` too. State 0 is where a machine
   starts.
 - **Refuse on purpose:** write `STATE_MACHINE_REFUSED` for an event that a state doesn't take. It
   does the same as an entry that is missing, and shows a reader that nobody forgot it.
@@ -207,6 +208,7 @@ that it looks at every entry of a table: an entry isn't a line of code. This tes
 machine is a ticket for a concert.
 
 ```c
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <state_machine.h>
@@ -230,7 +232,7 @@ static const struct state_machine_transition transitions[TICKET_STATE_COUNT][ON_
   },
 };
 
-static const int end_states[] = {TICKET_USED, TICKET_EXPIRED};
+static const size_t end_states[] = {TICKET_USED, TICKET_EXPIRED};
 
 static const struct state_machine ticket_machine = {
   .table = &transitions,
@@ -243,27 +245,27 @@ static const struct state_machine ticket_machine = {
 
 // Your own checks: what a user sees after some events. They take the machine as an argument, so
 // that they can run with a changed one.
-static int passes_checks(const struct state_machine *machine) {
-  const int events[2][3] = {{ON_SCAN, ON_SCAN, ON_MIDNIGHT}, {ON_MIDNIGHT, ON_SCAN, ON_MIDNIGHT}};
+static bool passes_checks(const struct state_machine *machine) {
+  const size_t events[2][3] = {{ON_SCAN, ON_SCAN, ON_MIDNIGHT}, {ON_MIDNIGHT, ON_SCAN, ON_MIDNIGHT}};
   const int first_actions[2] = {ACTION_OPEN_GATE, ACTION_PUT_AWAY};
   for (int i = 0; i < 2; i++) {
-    int state = TICKET_NEW;
-    int first_action = state_machine_step(machine, &state, events[i][0]);
-    int second_action = state_machine_step(machine, &state, events[i][1]);
-    int third_action = state_machine_step(machine, &state, events[i][2]);
+    size_t state = TICKET_NEW;
+    int first_action = state_machine_step(machine, events[i][0], &state);
+    int second_action = state_machine_step(machine, events[i][1], &state);
+    int third_action = state_machine_step(machine, events[i][2], &state);
     if (first_action != first_actions[i] || second_action > 0 || third_action > 0) {
-      return 0;
+      return false;
     }
   }
-  return 1;
+  return true;
 }
 
 // The changes that no user can notice: the entry, what it says after the change, and why.
 struct harmless_change {
-  int state;
-  int event;
+  size_t state;
+  size_t event;
   int action;
-  int next_state;
+  size_t next_state;
   const char *reason;
 };
 
@@ -272,48 +274,50 @@ static const struct harmless_change harmless_changes[] = {
   {TICKET_NEW, ON_MIDNIGHT, ACTION_PUT_AWAY, TICKET_USED, "the two ends refuse the same events"},
 };
 
-static int is_harmless(const struct state_machine_change *change) {
+static bool is_harmless(const struct state_machine_change *change) {
   for (size_t i = 0; i < sizeof(harmless_changes) / sizeof(harmless_changes[0]); i++) {
     const struct harmless_change *harmless = &harmless_changes[i];
-    int is_same_entry = harmless->state == change->state && harmless->event == change->event;
-    int is_same_action = (harmless->action == change->transition.action);
-    int is_same_end = (harmless->next_state == change->transition.next_state);
-    if (is_same_entry != 0 && is_same_action != 0 && is_same_end != 0) {
-      return 1;
+    bool is_same_entry = harmless->state == change->state && harmless->event == change->event;
+    bool is_same_action = (harmless->action == change->transition.action);
+    bool is_same_end = (harmless->next_state == change->transition.next_state);
+    if (is_same_entry && is_same_action && is_same_end) {
+      return true;
     }
   }
-  return 0;
+  return false;
 }
 
 // Is the table right by itself?
-static int is_table_right(void) {
+static bool is_table_right(void) {
   unsigned char marks[TICKET_STATE_COUNT];
   struct state_machine_finding finding = state_machine_check(&ticket_machine, marks, sizeof(marks));
-  if (finding.problem == STATE_MACHINE_NO_PROBLEM) {
-    return 1;
+  if (finding.status == STATE_MACHINE_OK) {
+    return true;
   }
-  printf("Problem %d at state %d, event %d.\n", (int)finding.problem, finding.state, finding.event);
-  return 0;
+  const char *text = state_machine_status_text(finding.status);
+  printf("State %zu, event %zu: %s\n", finding.state, finding.event, text);
+  return false;
 }
 
 // Make one entry wrong. The checks have to notice it, unless it makes no difference.
-static int is_change_right(size_t number) {
+static bool is_change_right(size_t number) {
   struct state_machine_transition entries[TICKET_STATE_COUNT * ON_COUNT];
   const struct state_machine_room room = {.entries = entries, .entry_count = TICKET_STATE_COUNT * ON_COUNT};
   struct state_machine_change change;
-  if (state_machine_make_change(&ticket_machine, number, &room, &change) != 0) {
+  enum state_machine_status status = state_machine_make_change(&ticket_machine, number, &room, &change);
+  if (status != STATE_MACHINE_OK) {
     printf("Change %zu can't be made.\n", number);
-    return 0;
+    return false;
   }
-  int is_unnoticed = passes_checks(&change.machine);
+  bool is_unnoticed = passes_checks(&change.machine);
   if (is_unnoticed == is_harmless(&change)) {
-    return 1;
+    return true;
   }
-  const char *what = (is_unnoticed != 0) ? "isn't noticed" : "is in the list, but it is noticed";
-  printf("State %d, event %d, changed to ", change.state, change.event);
-  printf("action %d and state %d: ", change.transition.action, change.transition.next_state);
+  const char *what = is_unnoticed ? "isn't noticed" : "is in the list, but it is noticed";
+  printf("State %zu, event %zu, changed to ", change.state, change.event);
+  printf("action %d and state %zu: ", change.transition.action, change.transition.next_state);
   printf("it %s.\n", what);
-  return 0;
+  return false;
 }
 
 int main(void) {
@@ -328,13 +332,13 @@ int main(void) {
     printf("The machine has no changes.\n");
     return EXIT_FAILURE;
   }
-  int wrong_count = 0;
+  size_t wrong_count = 0;
   for (size_t i = 0; i < change_count; i++) {
     if (!is_change_right(i)) {
       wrong_count++;
     }
   }
-  printf("%zu changes, %d of them wrong.\n", change_count, wrong_count);
+  printf("%zu changes, %zu of them wrong.\n", change_count, wrong_count);
   return (wrong_count == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }
 ```
@@ -377,7 +381,9 @@ gcc -o my_test my_test.c libstatemachine.a liballocator.a
 
 ## API
 
-Each function is described in [`include/state_machine.h`](include/state_machine.h):
+Each function is described in its header: the answers of a check in
+[`state_machine_status_codes.h`](include/state_machine_status_codes.h), and everything else in
+[`state_machine.h`](include/state_machine.h), which includes it:
 
 | Name | What it is |
 |---|---|
@@ -388,7 +394,8 @@ Each function is described in [`include/state_machine.h`](include/state_machine.
 | `state_machine_step()` | goes to the next state, and gives the action |
 | `state_machine_find()` | gives the entry for a state and an event, or `NULL` when it is refused |
 | `state_machine_check()` | finds the first problem of a table |
-| `struct state_machine_finding`, `enum state_machine_problem` | what it found: the problem, and the state and the event of the place |
+| `struct state_machine_finding` | what it found: the problem, and the state and the event of the place |
+| `enum state_machine_status`, `state_machine_status_text()` | each problem that a table can have, and a sentence for it |
 | `state_machine_count_changes()` | says how many wrong copies of a table there are, with one changed entry each |
 | `state_machine_make_change()` | makes one of them |
 | `struct state_machine_room` | the memory for the copy of the table |
@@ -397,11 +404,12 @@ Each function is described in [`include/state_machine.h`](include/state_machine.
 ## How it is built
 
 `state_machine_step()` and `state_machine_find()` stand in the header, so that the compiler puts
-them into the loop of a program. The rest is for tests, in five files. `table.c` and `reach.c` need
-none of the others, `memory.c` needs `table.c`, and nothing needs the last two:
+them into the loop of a program. The rest is for tests, in six files. `status_codes.c`, `table.c`
+and `reach.c` need none of the others, `memory.c` needs `table.c`, and nothing needs the last two:
 
 | File | What it does |
 |---|---|
+| `status_codes.c` | has a sentence for each answer |
 | `table.c` | tells whether a machine can be used, reads its table as it is written, and finds the first entry that is wrong by itself |
 | `memory.c` | tells whether a call may write to the memory that the program gives |
 | `reach.c` | walks from state to state: which one is never reached, and which one leads to no end? |

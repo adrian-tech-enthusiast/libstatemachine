@@ -33,7 +33,7 @@
  *
  * @return struct state_machine_finding
  *   The first state that is never reached, or else the first one without a way to an
- *   end, or STATE_MACHINE_NO_PROBLEM.
+ *   end, or STATE_MACHINE_OK.
  */
 struct state_machine_finding state_machine_internal_find_state_problem(const struct state_machine *machine, unsigned char *marks);
 

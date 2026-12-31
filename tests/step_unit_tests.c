@@ -19,7 +19,9 @@
  */
 
 #include <limits.h>
+#include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 #include <test.h>
 #include "../include/state_machine.h"
 #include "step_unit_tests.h"
@@ -103,16 +105,16 @@ struct step_case {
   /**
    * The state before it.
    *
-   * @var int state.
+   * @var size_t state.
    */
-  int state;
+  size_t state;
 
   /**
    * The event.
    *
-   * @var int event.
+   * @var size_t event.
    */
-  int event;
+  size_t event;
 
   /**
    * The action that it gives.
@@ -124,9 +126,9 @@ struct step_case {
   /**
    * The state after it.
    *
-   * @var int expected_state.
+   * @var size_t expected_state.
    */
-  int expected_state;
+  size_t expected_state;
 };
 
 /**
@@ -141,12 +143,12 @@ struct step_case {
  *   The number of checks that failed.
  */
 static int check_step(const struct state_machine *machine, const struct step_case *step) {
-  int state = step->state;
-  int action = state_machine_step(machine, &state, step->event);
+  size_t state = step->state;
+  int action = state_machine_step(machine, step->event, &state);
   int failures = unit_test_report(STEP, action == step->expected_action && state == step->expected_state, step->name);
 
   const struct state_machine_transition *transition = state_machine_find(machine, step->state, step->event);
-  int is_right = (transition == NULL);
+  bool is_right = (transition == NULL);
   if (step->expected_action > 0) {
     is_right = transition != NULL && transition->action == step->expected_action && transition->next_state == step->expected_state;
   }
@@ -175,7 +177,12 @@ static int check_steps(const struct state_machine *machine, const struct step_ca
 }
 
 /**
- * Every entry of the door, and every number around its table.
+ * A state so large that a size_t can't hold its place in the table: the product goes round to 0.
+ */
+#define ROUND_STATE (SIZE_MAX / DOOR_EVENT_COUNT + 1)
+
+/**
+ * Every entry of the door, and the numbers behind its table.
  */
 static const struct step_case door_steps[] = {
   {"the first entry", DOOR_CLOSED, DOOR_PUSH, DOOR_SWING, DOOR_OPEN},
@@ -184,14 +191,11 @@ static const struct step_case door_steps[] = {
   {"an event that is refused on purpose", DOOR_OPEN, DOOR_TURN_KEY, STATE_MACHINE_REFUSED, DOOR_OPEN},
   {"an entry that nobody wrote", DOOR_LOCKED, DOOR_PUSH, STATE_MACHINE_REFUSED, DOOR_LOCKED},
   {"the last entry", DOOR_LOCKED, DOOR_TURN_KEY, DOOR_CLICK, DOOR_CLOSED},
-  {"the state below the first one", -1, DOOR_PUSH, STATE_MACHINE_REFUSED, -1},
   {"the state above the last one", DOOR_STATE_COUNT, DOOR_PUSH, STATE_MACHINE_REFUSED, DOOR_STATE_COUNT},
-  {"the smallest state", INT_MIN, DOOR_PUSH, STATE_MACHINE_REFUSED, INT_MIN},
-  {"the largest state", INT_MAX, DOOR_PUSH, STATE_MACHINE_REFUSED, INT_MAX},
-  {"the event below the first one", DOOR_OPEN, -1, STATE_MACHINE_REFUSED, DOOR_OPEN},
+  {"the largest state", SIZE_MAX, DOOR_PUSH, STATE_MACHINE_REFUSED, SIZE_MAX},
+  {"a state whose place goes round to the first entry", ROUND_STATE, DOOR_PUSH, STATE_MACHINE_REFUSED, ROUND_STATE},
   {"the event above the last one", DOOR_CLOSED, DOOR_EVENT_COUNT, STATE_MACHINE_REFUSED, DOOR_CLOSED},
-  {"the smallest event", DOOR_CLOSED, INT_MIN, STATE_MACHINE_REFUSED, DOOR_CLOSED},
-  {"the largest event", DOOR_CLOSED, INT_MAX, STATE_MACHINE_REFUSED, DOOR_CLOSED},
+  {"the largest event, whose place goes round to an earlier entry", DOOR_OPEN, SIZE_MAX, STATE_MACHINE_REFUSED, DOOR_OPEN},
 };
 
 /**
@@ -208,7 +212,7 @@ static int check_missing_parts(void) {
   const struct step_case table_step = {"no table", DOOR_CLOSED, DOOR_PUSH, STATE_MACHINE_REFUSED, DOOR_CLOSED};
   failures += check_step(&without_table, &table_step);
 
-  int action = state_machine_step(&door, NULL, DOOR_PUSH);
+  int action = state_machine_step(&door, DOOR_PUSH, NULL);
   return failures + unit_test_report(STEP, action == STATE_MACHINE_REFUSED, "no state");
 }
 
@@ -219,14 +223,14 @@ static int check_missing_parts(void) {
 static const struct state_machine_transition accepting_entries[3][1] = {{{7, 0}}, {{5, 0}}, {{7, 0}}};
 
 /**
- * The entry in the middle, and every number around it.
+ * The entry in the middle, and the numbers that lead to the entries beside it.
  */
 static const struct step_case small_steps[] = {
   {"a table with one entry", 0, 0, 5, 0},
-  {"the state below a table with one entry", -1, 0, STATE_MACHINE_REFUSED, -1},
   {"the state above a table with one entry", 1, 0, STATE_MACHINE_REFUSED, 1},
-  {"the event below a table with one entry", 0, -1, STATE_MACHINE_REFUSED, 0},
+  {"the largest state and a table with one entry", SIZE_MAX, 0, STATE_MACHINE_REFUSED, SIZE_MAX},
   {"the event above a table with one entry", 0, 1, STATE_MACHINE_REFUSED, 0},
+  {"the largest event and a table with one entry", 0, SIZE_MAX, STATE_MACHINE_REFUSED, 0},
 };
 
 /**
@@ -254,16 +258,15 @@ static int check_empty_tables(void) {
   empty.event_count = 0;
   const struct step_case eventless_step = {"a table without an event", 0, 0, STATE_MACHINE_REFUSED, 0};
   failures += check_step(&empty, &eventless_step);
-  empty.state_count = -1;
-  empty.event_count = -1;
-  const struct step_case negative_step = {"a table with a negative size", 0, 0, STATE_MACHINE_REFUSED, 0};
-  return failures + check_step(&empty, &negative_step);
+  empty.state_count = 0;
+  const struct step_case empty_step = {"a table without both", 0, 0, STATE_MACHINE_REFUSED, 0};
+  return failures + check_step(&empty, &empty_step);
 }
 
 /**
  * The numbers that an entry can hold.
  */
-static const struct state_machine_transition number_entries[1][6] = {{{-7, 0}, {INT_MIN, 0}, {1, 0}, {INT_MAX, 0}, {2, 1}, {2, INT_MIN}}};
+static const struct state_machine_transition number_entries[1][6] = {{{-7, 0}, {INT_MIN, 0}, {1, 0}, {INT_MAX, 0}, {2, 1}, {2, SIZE_MAX}}};
 
 /**
  * A step for each of them.
@@ -274,9 +277,9 @@ static const struct step_case number_steps[] = {
   {"the action 1", 0, 2, 1, 0},
   {"the largest action", 0, 3, INT_MAX, 0},
   {"a next state above the table", 0, 4, 2, 1},
-  {"a next state below the table", 0, 5, 2, INT_MIN},
+  {"the largest next state", 0, 5, 2, SIZE_MAX},
   {"an event after a next state above the table", 1, 2, STATE_MACHINE_REFUSED, 1},
-  {"an event after a next state below the table", INT_MIN, 2, STATE_MACHINE_REFUSED, INT_MIN},
+  {"an event after the largest next state", SIZE_MAX, 2, STATE_MACHINE_REFUSED, SIZE_MAX},
 };
 
 /**

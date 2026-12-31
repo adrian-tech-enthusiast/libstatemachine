@@ -2,6 +2,27 @@
 
 What a program has to change for each new major version of libstatemachine, with the newest first.
 
+## From version 2 to version 3
+
+A right table gives the same actions, the same next states and the same findings as before. The types
+say more, and the compiler reports each of these calls:
+
+| Version 2 | Version 3 |
+|---|---|
+| A state, an event and each count is an `int` | It is a `size_t`: the variable of the state, the array of the ends, and the fields of the structs. An action stays an `int` |
+| `state_machine_step(&machine, &state, event)` | `state_machine_step(&machine, event, &state)` |
+| `finding.problem`, `enum state_machine_problem` | `finding.status`, `enum state_machine_status` |
+| `STATE_MACHINE_NO_PROBLEM`, `STATE_MACHINE_NOT_CHECKED` | `STATE_MACHINE_OK`, `STATE_MACHINE_BAD_ARGUMENT` |
+| `state_machine_make_change()` gives 0 or 1 | It gives `STATE_MACHINE_OK` or `STATE_MACHINE_BAD_ARGUMENT` |
+
+The compiler says nothing about these:
+
+- **`STATE_MACHINE_NONE` is `SIZE_MAX` now,** and was -1. A program that compares with the name works
+  as before. One that prints the state or the event needs `%zu`.
+- **More ends than states are refused.** Version 2 took a list that names one end several times.
+
+`state_machine_status_text()` is new, and has a sentence for each answer.
+
 ## From version 1 to version 2
 
 `state_machine_step()`, `state_machine_find()` and `state_machine_count_changes()` answer as before.
