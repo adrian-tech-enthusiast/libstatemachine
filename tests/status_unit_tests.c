@@ -61,7 +61,10 @@ static const struct status_case status_cases[] = {
   {"the sentence of STATE_MACHINE_NEXT_STATE_OUTSIDE", STATE_MACHINE_NEXT_STATE_OUTSIDE, "The next state of this entry isn't one of the table."},
   {"the sentence of STATE_MACHINE_NEVER_REACHED", STATE_MACHINE_NEVER_REACHED, "No events lead from state 0 to this state."},
   {"the sentence of STATE_MACHINE_NO_WAY_TO_AN_END", STATE_MACHINE_NO_WAY_TO_AN_END, "No events lead from this state to an end."},
-  {"the sentence of the number behind the last status", (enum state_machine_status)7, "This number is no status of libstatemachine."},
+  {"the sentence of STATE_MACHINE_TEST_FAILS", STATE_MACHINE_TEST_FAILS, "The test doesn't pass with the table as it is."},
+  {"the sentence of STATE_MACHINE_CHANGE_UNNOTICED", STATE_MACHINE_CHANGE_UNNOTICED, "The test doesn't notice this change of the entry."},
+  {"the sentence of STATE_MACHINE_CHANGE_NOT_QUIET", STATE_MACHINE_CHANGE_NOT_QUIET, "This change is in the list of quiet changes, but it is noticed, or the table has no such change."},
+  {"the sentence of the number behind the last status", (enum state_machine_status)10, "This number is no status of libstatemachine."},
 };
 
 /** {@inheritdoc} */

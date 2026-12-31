@@ -16,12 +16,19 @@
 /**
  * @file table.c
  * @brief Read a table as it is written, and find the first entry that is wrong by
- *   itself. memory.c, check.c and change.c ask this file, and it asks none of them.
+ *   itself. The other files of src/ ask this one, and it asks none of them.
  */
 
 #include <stdbool.h>
 #include <stdint.h>
 #include "table.h"
+
+/** {@inheritdoc} */
+struct state_machine_finding state_machine_internal_make_finding(enum state_machine_status status) {
+  const struct state_machine_transition no_transition = {.action = STATE_MACHINE_MISSING, .next_state = STATE_MACHINE_NONE};
+  struct state_machine_finding finding = {.status = status, .state = STATE_MACHINE_NONE, .event = STATE_MACHINE_NONE, .transition = no_transition};
+  return finding;
+}
 
 /** {@inheritdoc} */
 bool state_machine_internal_is_usable(const struct state_machine *machine) {
@@ -48,12 +55,6 @@ size_t state_machine_internal_table_size(const struct state_machine *machine) {
 /** {@inheritdoc} */
 bool state_machine_internal_table_has_state(const struct state_machine *machine, size_t state) {
   return state < machine->state_count;
-}
-
-/** {@inheritdoc} */
-struct state_machine_internal_place state_machine_internal_table_find_place(const struct state_machine *machine, size_t entry) {
-  struct state_machine_internal_place place = {.state = entry / machine->event_count, .event = entry % machine->event_count};
-  return place;
 }
 
 /** {@inheritdoc} */
@@ -94,15 +95,15 @@ static enum state_machine_status find_entry_problem(const struct state_machine *
 
 /** {@inheritdoc} */
 struct state_machine_finding state_machine_internal_table_find_problem(const struct state_machine *machine) {
-  struct state_machine_finding finding = {.status = STATE_MACHINE_OK, .state = STATE_MACHINE_NONE, .event = STATE_MACHINE_NONE};
+  struct state_machine_finding finding = state_machine_internal_make_finding(STATE_MACHINE_OK);
   size_t entry_count = state_machine_internal_table_count_entries(machine);
   for (size_t entry = 0; entry < entry_count; entry++) {
     struct state_machine_transition transition = state_machine_internal_table_read(machine, entry);
     finding.status = find_entry_problem(machine, transition);
     if (finding.status != STATE_MACHINE_OK) {
-      struct state_machine_internal_place place = state_machine_internal_table_find_place(machine, entry);
-      finding.state = place.state;
-      finding.event = place.event;
+      finding.state = entry / machine->event_count;
+      finding.event = entry % machine->event_count;
+      finding.transition = transition;
       return finding;
     }
   }

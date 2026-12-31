@@ -15,14 +15,15 @@
 
 /**
  * @file state_machine_status_codes.h
- * @brief Everything that a check of a table can answer, and a sentence for each answer.
+ * @brief Everything that the two functions of state_machine_check.h can answer, and a sentence for
+ *   each answer.
  */
 
 #ifndef STATE_MACHINE_STATUS_CODES_H
 #define STATE_MACHINE_STATUS_CODES_H
 
 /**
- * What can be wrong with a table, or with the call that looks at it.
+ * What can be wrong with a table, with its test, or with the call that looks at them.
  */
 enum state_machine_status {
 
@@ -60,6 +61,22 @@ enum state_machine_status {
    * No events lead from this state to an end.
    */
   STATE_MACHINE_NO_WAY_TO_AN_END = 6,
+
+  /**
+   * The test doesn't pass with the table as it is, so it can't tell what a change does.
+   */
+  STATE_MACHINE_TEST_FAILS = 7,
+
+  /**
+   * The test passes with this change of the table, which isn't in the list of quiet changes.
+   */
+  STATE_MACHINE_CHANGE_UNNOTICED = 8,
+
+  /**
+   * This change is in the list of quiet changes, and the test notices it, or it is no change of
+   * this table.
+   */
+  STATE_MACHINE_CHANGE_NOT_QUIET = 9,
 };
 
 /**

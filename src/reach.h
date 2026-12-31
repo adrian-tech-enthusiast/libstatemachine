@@ -21,7 +21,7 @@
 #ifndef REACH_H
 #define REACH_H
 
-#include "../include/state_machine.h"
+#include "../include/state_machine_check.h"
 
 /**
  * Find a state that is wrong by its place in the machine.

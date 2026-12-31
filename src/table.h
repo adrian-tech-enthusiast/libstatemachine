@@ -15,9 +15,9 @@
 
 /**
  * @file table.h
- * @brief What memory.c, check.c and change.c ask: whether a machine can be used, the size of
- *   its table, its states, its entries as they are written, also those that refuse, and the
- *   first one that is wrong by itself.
+ * @brief What the other files of src/ ask: whether a machine can be used, the size of its table,
+ *   its states, its entries as they are written, also those that refuse, and the first one that
+ *   is wrong by itself.
  */
 
 #ifndef TABLE_H
@@ -25,31 +25,21 @@
 
 #include <stdbool.h>
 #include <stddef.h>
-#include "../include/state_machine.h"
+#include "../include/state_machine_check.h"
 
 /**
- * The place of an entry in its table.
+ * Make a finding that names no place.
+ *
+ * @param enum state_machine_status status
+ *   The answer.
+ *
+ * @return struct state_machine_finding
+ *   The finding, without a state, an event and an entry.
  */
-struct state_machine_internal_place {
-
-  /**
-   * The state, which is the row.
-   *
-   * @var size_t state.
-   */
-  size_t state;
-
-  /**
-   * The event, which is the column.
-   *
-   * @var size_t event.
-   */
-  size_t event;
-};
+struct state_machine_finding state_machine_internal_make_finding(enum state_machine_status status);
 
 /**
- * Tell whether the check and the changes can use a machine. They look at the ends
- * themselves.
+ * Tell whether a machine can be used. check.c looks at its ends.
  *
  * @param const struct state_machine *machine
  *   The machine, or NULL.
@@ -94,19 +84,6 @@ size_t state_machine_internal_table_size(const struct state_machine *machine);
  *   True when it is.
  */
 bool state_machine_internal_table_has_state(const struct state_machine *machine, size_t state);
-
-/**
- * Give the state and the event of an entry.
- *
- * @param const struct state_machine *machine
- *   A machine that is usable.
- * @param size_t entry
- *   The number of the entry, from 0, state by state and event by event.
- *
- * @return struct state_machine_internal_place
- *   Its place.
- */
-struct state_machine_internal_place state_machine_internal_table_find_place(const struct state_machine *machine, size_t entry);
 
 /**
  * Give an entry as it is written.

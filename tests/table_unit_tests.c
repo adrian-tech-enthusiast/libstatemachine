@@ -124,7 +124,9 @@ static int check_sizes(void) {
 static int check_right_entries(void) {
   const struct state_machine machine = {.table = &transitions, .state_count = 1, .event_count = 2, .last_action = 1};
   struct state_machine_finding finding = state_machine_internal_table_find_problem(&machine);
-  bool is_right = finding.status == STATE_MACHINE_OK && finding.state == STATE_MACHINE_NONE && finding.event == STATE_MACHINE_NONE;
+  bool has_no_place = finding.state == STATE_MACHINE_NONE && finding.event == STATE_MACHINE_NONE;
+  bool has_no_entry = finding.transition.action == STATE_MACHINE_MISSING && finding.transition.next_state == STATE_MACHINE_NONE;
+  bool is_right = finding.status == STATE_MACHINE_OK && has_no_place && has_no_entry;
   return unit_test_report("state_machine_internal_table_find_problem()", is_right, "right entries have no problem and no place");
 }
 
