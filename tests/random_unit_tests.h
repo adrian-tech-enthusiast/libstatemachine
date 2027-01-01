@@ -21,13 +21,15 @@
 #ifndef RANDOM_UNIT_TESTS_H
 #define RANDOM_UNIT_TESTS_H
 
+#include <stddef.h>
+
 /**
  * Compare random tables with a second version of the rules, a list that is searched
  * with if. Every run makes the same tables.
  *
- * @return int
+ * @return size_t
  *   The number of checks that failed.
  */
-int run_random_unit_tests(void);
+size_t run_random_unit_tests(void);
 
 #endif // RANDOM_UNIT_TESTS_H

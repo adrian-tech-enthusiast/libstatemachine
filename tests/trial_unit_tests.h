@@ -21,12 +21,14 @@
 #ifndef TRIAL_UNIT_TESTS_H
 #define TRIAL_UNIT_TESTS_H
 
+#include <stddef.h>
+
 /**
  * Check state_machine_try_changes() with lists that are written by hand, and with wrong arguments.
  *
- * @return int
+ * @return size_t
  *   The number of checks that failed.
  */
-int run_trial_unit_tests(void);
+size_t run_trial_unit_tests(void);
 
 #endif // TRIAL_UNIT_TESTS_H

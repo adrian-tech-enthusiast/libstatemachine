@@ -264,10 +264,10 @@ static void compare_table(struct prng *prng, struct step_tally *tally) {
 }
 
 /** {@inheritdoc} */
-int run_random_unit_tests(void) {
+size_t run_random_unit_tests(void) {
   struct prng *prng = prng_create(SEED);
   if (prng == NULL) {
-    return unit_test_report("prng_create()", false, "there is memory for the random numbers");
+    return unit_test_report("prng_create()", "there is memory for the random numbers", false);
   }
   struct step_tally tally = {0, 0};
   for (size_t i = 0; i < TABLE_COUNT; i++) {
@@ -277,7 +277,7 @@ int run_random_unit_tests(void) {
   size_t accepted_count = tally.accepted_count;
   size_t refused_count = ((size_t)TABLE_COUNT * STEP_COUNT) - accepted_count;
   printf("Of the steps through %d random tables, %zu are accepted and %zu are refused.\n", TABLE_COUNT, accepted_count, refused_count);
-  int failures = unit_test_report("state_machine_step()", tally.difference_count == 0, "random tables do the same as a list of rules");
+  size_t failures = unit_test_report("state_machine_step()", "random tables do the same as a list of rules", tally.difference_count == 0);
   bool is_both_sided = accepted_count >= MIN_STEP_COUNT && refused_count >= MIN_STEP_COUNT;
-  return failures + unit_test_report("state_machine_step()", is_both_sided, "enough random steps of each kind");
+  return failures + unit_test_report("state_machine_step()", "enough random steps of each kind", is_both_sided);
 }

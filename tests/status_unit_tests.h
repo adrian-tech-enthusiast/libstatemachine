@@ -21,12 +21,14 @@
 #ifndef STATUS_UNIT_TESTS_H
 #define STATUS_UNIT_TESTS_H
 
+#include <stddef.h>
+
 /**
  * Check the sentence of each answer, and what a number gives that is no answer.
  *
- * @return int
+ * @return size_t
  *   The number of checks that failed.
  */
-int run_status_unit_tests(void);
+size_t run_status_unit_tests(void);
 
 #endif // STATUS_UNIT_TESTS_H

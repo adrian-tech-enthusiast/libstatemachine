@@ -69,8 +69,8 @@ static const struct status_case status_cases[] = {
 };
 
 /** {@inheritdoc} */
-int run_status_unit_tests(void) {
-  int failures = 0;
+size_t run_status_unit_tests(void) {
+  size_t failures = 0;
   for (size_t i = 0; i < sizeof(status_cases) / sizeof(status_cases[0]); i++) {
     const char *text = state_machine_status_text(status_cases[i].status);
     failures += unit_test_text(status_cases[i].name, text, status_cases[i].text);

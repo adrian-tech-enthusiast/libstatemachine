@@ -119,18 +119,18 @@ static const struct size_case size_cases[] = {
 /**
  * Check the smallest and the largest numbers, and wrong ones.
  *
- * @return int
+ * @return size_t
  *   The number of checks that failed.
  */
-static int check_sizes(void) {
-  int failures = 0;
+static size_t check_sizes(void) {
+  size_t failures = 0;
   for (size_t i = 0; i < sizeof(size_cases) / sizeof(size_cases[0]); i++) {
     const struct size_case *test = &size_cases[i];
 
     // Only the numbers are read, so the table needn't be as large as they say.
     const struct state_machine machine = {.first = &transitions[0][0], .table_size = test->table_size, .state_count = test->state_count, .event_count = test->event_count, .last_action = test->last_action};
     enum state_machine_status status = state_machine_internal_check_numbers(&machine);
-    failures += unit_test_report(NUMBERS, status == test->expected, test->name);
+    failures += unit_test_report(NUMBERS, test->name, status == test->expected);
   }
   return failures;
 }
@@ -138,20 +138,20 @@ static int check_sizes(void) {
 /**
  * Check what is said about a table without a problem.
  *
- * @return int
+ * @return size_t
  *   0 when the check passed, otherwise 1.
  */
-static int check_right_entries(void) {
+static size_t check_right_entries(void) {
   const struct state_machine machine = {.first = &transitions[0][0], .table_size = sizeof(transitions), .state_count = 1, .event_count = 2, .last_action = 1};
   struct state_machine_finding finding = state_machine_internal_table_find_problem(&machine);
   bool has_no_place = finding.state == STATE_MACHINE_NONE && finding.event == STATE_MACHINE_NONE;
   bool has_no_entry = finding.transition.action == STATE_MACHINE_MISSING && finding.transition.next_state == STATE_MACHINE_NONE;
   bool is_right = finding.status == STATE_MACHINE_OK && has_no_place && has_no_entry;
-  return unit_test_report("state_machine_internal_table_find_problem()", is_right, "right entries have no problem and no place");
+  return unit_test_report("state_machine_internal_table_find_problem()", "right entries have no problem and no place", is_right);
 }
 
 /** {@inheritdoc} */
-int run_table_unit_tests(void) {
-  int failures = check_sizes();
+size_t run_table_unit_tests(void) {
+  size_t failures = check_sizes();
   return failures + check_right_entries();
 }

@@ -21,13 +21,15 @@
 #ifndef TABLE_UNIT_TESTS_H
 #define TABLE_UNIT_TESTS_H
 
+#include <stddef.h>
+
 /**
  * Check the functions that read a table as it is written, src/table.h: the public ones
  * check again what these refuse, so a mistake here wouldn't be seen through them.
  *
- * @return int
+ * @return size_t
  *   The number of checks that failed.
  */
-int run_table_unit_tests(void);
+size_t run_table_unit_tests(void);
 
 #endif // TABLE_UNIT_TESTS_H

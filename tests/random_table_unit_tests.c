@@ -560,10 +560,10 @@ static void try_random_table(struct prng *prng, struct table_tally *tally) {
  * @param const struct table_tally *tally
  *   What the tables gave.
  *
- * @return int
+ * @return size_t
  *   0 when the check passed, otherwise 1.
  */
-static int check_problem_counts(const struct table_tally *tally) {
+static size_t check_problem_counts(const struct table_tally *tally) {
   bool is_each_there = true;
   printf("Of %d random tables, this many have the problems 0 to %d:", TABLE_COUNT, PROBLEM_COUNT - 1);
   for (size_t i = 0; i < PROBLEM_COUNT; i++) {
@@ -574,21 +574,21 @@ static int check_problem_counts(const struct table_tally *tally) {
     }
   }
   printf("\n");
-  return unit_test_report("state_machine_check()", is_each_there, "enough random tables with each problem");
+  return unit_test_report("state_machine_check()", "enough random tables with each problem", is_each_there);
 }
 
 /** {@inheritdoc} */
-int run_random_table_unit_tests(void) {
+size_t run_random_table_unit_tests(void) {
   struct prng *prng = prng_create(SEED);
   if (prng == NULL) {
-    return unit_test_report("prng_create()", false, "there is memory for the random numbers");
+    return unit_test_report("prng_create()", "there is memory for the random numbers", false);
   }
   struct table_tally tally = {.wrong_finding_count = 0, .wrong_change_count = 0};
   for (size_t i = 0; i < TABLE_COUNT; i++) {
     try_random_table(prng, &tally);
   }
   prng_destroy(prng);
-  int failures = unit_test_report("state_machine_check()", tally.wrong_finding_count == 0, "random tables have the problem that a square of ways finds");
-  failures += unit_test_report("state_machine_try_changes()", tally.wrong_change_count == 0, "random tables have every change once, and no other");
+  size_t failures = unit_test_report("state_machine_check()", "random tables have the problem that a square of ways finds", tally.wrong_finding_count == 0);
+  failures += unit_test_report("state_machine_try_changes()", "random tables have every change once, and no other", tally.wrong_change_count == 0);
   return failures + check_problem_counts(&tally);
 }
