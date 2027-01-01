@@ -21,6 +21,7 @@
 #ifndef RANDOM_NUMBERS_H
 #define RANDOM_NUMBERS_H
 
+#include <stddef.h>
 #include <prng.h>
 
 /**
@@ -37,5 +38,20 @@
  *   The number.
  */
 int pick_number(struct prng *prng, int first, int last);
+
+/**
+ * Pick a random count, or a random state or event.
+ *
+ * @param struct prng *prng
+ *   The random numbers.
+ * @param size_t first
+ *   The smallest one.
+ * @param size_t last
+ *   The largest one.
+ *
+ * @return size_t
+ *   The number.
+ */
+size_t pick_size(struct prng *prng, size_t first, size_t last);
 
 #endif // RANDOM_NUMBERS_H
