@@ -81,12 +81,16 @@ The newest version is on the
 [releases page](https://github.com/adrian-tech-enthusiast/libstatemachine/releases). These commands
 install version 2.3.0:
 
-1. Download the library and its header. A program that only steps needs the header alone:
+1. Download the library and its headers. A program that only steps needs `state_machine.h` alone,
+   and no library:
 
    ```bash
    VERSION=v2.3.0
-   sudo curl -fL https://raw.githubusercontent.com/adrian-tech-enthusiast/libstatemachine/$VERSION/include/state_machine.h -o /usr/local/include/state_machine.h
-   sudo curl -fL https://github.com/adrian-tech-enthusiast/libstatemachine/releases/download/$VERSION/libstatemachine.so -o /usr/local/lib/libstatemachine.so
+   sudo curl -fL https://github.com/adrian-tech-enthusiast/libstatemachine/releases/download/$VERSION/libstatemachine.so.2 -o /usr/local/lib/libstatemachine.so.2
+   sudo ln -sf libstatemachine.so.2 /usr/local/lib/libstatemachine.so
+   for header in state_machine state_machine_check state_machine_status_codes; do
+     sudo curl -fL https://raw.githubusercontent.com/adrian-tech-enthusiast/libstatemachine/$VERSION/include/$header.h -o /usr/local/include/$header.h
+   done
    ```
 
 2. Tell the system where the library is. The second command prints the path when it is found:
