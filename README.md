@@ -56,19 +56,15 @@ table, not to the code of the program.
 
 ## Requirements
 
-You need a C11 compiler, such as `gcc` or `clang`. A program that only steps needs nothing else. One
-that calls the checks needs this library first:
+You need a C11 compiler, such as `gcc` or `clang`, and no other library.
+
+The build takes headers of these two, and `.github/build.sh` fetches them. A program that uses
+libstatemachine doesn't need them:
 
 | Library | Version | What it does here |
 |---|---|---|
-| [liballocator](https://github.com/adrian-tech-enthusiast/liballocator#installation) | [3.3.0](https://github.com/adrian-tech-enthusiast/liballocator/releases/tag/v3.3.0) or later | tells whether a call would write over the machine that it reads |
-
-The build also needs this one, which is only a header. `.github/build.sh` fetches it. A program that
-uses libstatemachine doesn't need it:
-
-| Library | Version | What it does here |
-|---|---|---|
-| [libnum](https://github.com/adrian-tech-enthusiast/libnum#installation) | [1.9.0](https://github.com/adrian-tech-enthusiast/libnum/releases/tag/v1.9.0) or later | the build of liballocator needs it |
+| [libnum](https://github.com/adrian-tech-enthusiast/libnum#installation) | 1.9.0 or later | liballocator needs it |
+| [liballocator](https://github.com/adrian-tech-enthusiast/liballocator#installation) | 3.3.0 or later | tells whether a call would write over the machine that it reads |
 
 This library allocates nothing: a program gives the memory for the changed table.
 
@@ -331,7 +327,7 @@ gcc -o my_test my_test.c -lstatemachine
 With the static libraries, the test needs no other file when it runs:
 
 ```bash
-gcc -o my_test my_test.c libstatemachine.a liballocator.a
+gcc -o my_test my_test.c libstatemachine.a
 ```
 
 ## API

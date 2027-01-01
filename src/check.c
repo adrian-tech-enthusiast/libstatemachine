@@ -21,7 +21,7 @@
 
 #include <stdbool.h>
 #include <stddef.h>
-#include <allocator.h>
+#include <allocator_overlap.h>
 #include "reach.h"
 #include "table.h"
 
@@ -67,18 +67,16 @@ static bool has_right_ends(const struct state_machine *machine) {
  *   True when it is.
  */
 static bool is_usable_room(const struct state_machine *machine, const struct state_machine_transition *room, size_t room_size) {
-  size_t table_size = machine->table_size;
-  if (room == NULL || room_size < table_size) {
+  if (room == NULL || room_size < machine->table_size) {
     return false;
   }
-  if (allocator_blocks_overlap(room, table_size, machine, sizeof(*machine)) != 0) {
-    return false;
-  }
-  size_t end_size = machine->end_count * sizeof(*machine->end_states);
-  if (allocator_blocks_overlap(room, table_size, machine->end_states, end_size) != 0) {
-    return false;
-  }
-  return allocator_blocks_overlap(room, table_size, machine->first, table_size) == 0;
+  const struct allocator_block blocks[] = {
+    allocator_written_items(room, machine->table_size, 1),
+    allocator_read_items(machine, 1, sizeof(*machine)),
+    allocator_read_items(machine->end_states, machine->end_count, sizeof(*machine->end_states)),
+    allocator_read_items(machine->first, machine->table_size, 1),
+  };
+  return allocator_are_apart(blocks, sizeof(blocks) / sizeof(blocks[0]));
 }
 
 /** {@inheritdoc} */

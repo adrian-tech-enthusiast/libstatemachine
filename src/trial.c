@@ -22,8 +22,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <string.h>
-#include <allocator.h>
-#include <allocator_size.h>
+#include <allocator_overlap.h>
 #include "../include/state_machine_check.h"
 #include "table.h"
 
@@ -310,11 +309,12 @@ static bool is_usable_trial(const struct state_machine_trial *trial, const struc
   if (trial->quiet_changes == NULL && trial->quiet_count > 0) {
     return false;
   }
-  if (allocator_blocks_overlap(room, table_size, trial, sizeof(*trial)) != 0) {
-    return false;
-  }
-  size_t list_size = allocator_size_multiply(trial->quiet_count, sizeof(*trial->quiet_changes));
-  return allocator_blocks_overlap(room, table_size, trial->quiet_changes, list_size) == 0;
+  const struct allocator_block blocks[] = {
+    allocator_written_items(room, table_size, 1),
+    allocator_read_items(trial, 1, sizeof(*trial)),
+    allocator_read_items(trial->quiet_changes, trial->quiet_count, sizeof(*trial->quiet_changes)),
+  };
+  return allocator_are_apart(blocks, sizeof(blocks) / sizeof(blocks[0]));
 }
 
 /** {@inheritdoc} */

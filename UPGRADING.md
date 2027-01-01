@@ -28,6 +28,9 @@ The compiler says nothing about these:
 - **The changes come after the check.** Version 2 also made them for a table with a state that is
   never reached, or that has no way to an end. Version 3 answers with that problem.
 
+**No other library is needed any more.** Take `-lallocator`, or `liballocator.a`, away from the command
+that links, unless your program uses it itself.
+
 **The tools for tests stand in `state_machine_check.h`.** Your program includes `state_machine.h` as
 before, and its test the new header. `state_machine_status_text()` is new, and has a sentence for
 each answer.
