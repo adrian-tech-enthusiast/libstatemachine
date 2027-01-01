@@ -265,15 +265,11 @@ static void compare_table(struct prng *prng, struct step_tally *tally) {
 
 /** {@inheritdoc} */
 size_t run_random_unit_tests(void) {
-  struct prng *prng = prng_create(SEED);
-  if (prng == NULL) {
-    return unit_test_report("prng_create()", "there is memory for the random numbers", false);
-  }
+  struct prng prng = prng_start(SEED);
   struct step_tally tally = {0, 0};
   for (size_t i = 0; i < TABLE_COUNT; i++) {
-    compare_table(prng, &tally);
+    compare_table(&prng, &tally);
   }
-  prng_destroy(prng);
   size_t accepted_count = tally.accepted_count;
   size_t refused_count = ((size_t)TABLE_COUNT * STEP_COUNT) - accepted_count;
   printf("Of the steps through %d random tables, %zu are accepted and %zu are refused.\n", TABLE_COUNT, accepted_count, refused_count);

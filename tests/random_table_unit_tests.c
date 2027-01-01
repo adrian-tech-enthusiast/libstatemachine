@@ -579,15 +579,11 @@ static size_t check_problem_counts(const struct table_tally *tally) {
 
 /** {@inheritdoc} */
 size_t run_random_table_unit_tests(void) {
-  struct prng *prng = prng_create(SEED);
-  if (prng == NULL) {
-    return unit_test_report("prng_create()", "there is memory for the random numbers", false);
-  }
+  struct prng prng = prng_start(SEED);
   struct table_tally tally = {.wrong_finding_count = 0, .wrong_change_count = 0};
   for (size_t i = 0; i < TABLE_COUNT; i++) {
-    try_random_table(prng, &tally);
+    try_random_table(&prng, &tally);
   }
-  prng_destroy(prng);
   size_t failures = unit_test_report("state_machine_check()", "random tables have the problem that a square of ways finds", tally.wrong_finding_count == 0);
   failures += unit_test_report("state_machine_try_changes()", "random tables have every change once, and no other", tally.wrong_change_count == 0);
   return failures + check_problem_counts(&tally);
