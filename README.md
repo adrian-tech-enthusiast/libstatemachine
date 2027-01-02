@@ -63,8 +63,8 @@ libstatemachine doesn't need them:
 
 | Library | Version | What it does here |
 |---|---|---|
-| [libnum](https://github.com/adrian-tech-enthusiast/libnum#installation) | [2.0.0](https://github.com/adrian-tech-enthusiast/libnum/releases/tag/v2.0.0) or later | liballocator needs it |
-| [liballocator](https://github.com/adrian-tech-enthusiast/liballocator#installation) | [4.0.0](https://github.com/adrian-tech-enthusiast/liballocator/releases/tag/v4.0.0) or later | tells whether a call would write over the machine that it reads |
+| [libnum](https://github.com/adrian-tech-enthusiast/libnum#installation) | [2.2.0](https://github.com/adrian-tech-enthusiast/libnum/releases/tag/v2.2.0) or later | liballocator needs it |
+| [liballocator](https://github.com/adrian-tech-enthusiast/liballocator#installation) | [4.2.2](https://github.com/adrian-tech-enthusiast/liballocator/releases/tag/v4.2.2) or later | tells whether a call would write over the machine that it reads |
 
 This library allocates nothing: a program gives the memory for the changed table.
 
@@ -75,13 +75,13 @@ Only the tests need [libtest](https://github.com/adrian-tech-enthusiast/libtest)
 
 The newest version is on the
 [releases page](https://github.com/adrian-tech-enthusiast/libstatemachine/releases). These commands
-install version 3.0.0:
+install version 3.0.1:
 
 1. Download the library and its headers. A program that only steps needs `state_machine.h` alone,
    and no library:
 
    ```bash
-   VERSION=v3.0.0
+   VERSION=v3.0.1
    sudo curl -fL https://github.com/adrian-tech-enthusiast/libstatemachine/releases/download/$VERSION/libstatemachine.so.3 -o /usr/local/lib/libstatemachine.so.3
    sudo ln -sf libstatemachine.so.3 /usr/local/lib/libstatemachine.so
    for header in state_machine state_machine_check state_machine_status_codes; do
