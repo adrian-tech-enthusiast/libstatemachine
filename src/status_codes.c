@@ -26,7 +26,7 @@ const char* state_machine_status_text(enum state_machine_status status) {
     case STATE_MACHINE_OK:
       return "Nothing is wrong.";
     case STATE_MACHINE_BAD_ARGUMENT:
-      return "The call is wrong, so nothing was looked at.";
+      return "The call is wrong: something is missing, a number of the machine is below 1, its ends aren't states of it or are too many, or the room is too small or shares memory with what is read.";
     case STATE_MACHINE_SIZE_WRONG:
       return "The size of the table isn't that of its states and events.";
     case STATE_MACHINE_ENTRY_MISSING:

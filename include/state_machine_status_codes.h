@@ -33,7 +33,9 @@ enum state_machine_status {
   STATE_MACHINE_OK = 0,
 
   /**
-   * The call is wrong, so nothing was looked at. Each function names the causes.
+   * The call is wrong, so nothing was looked at: something is missing, a number of the machine is
+   * below 1, its ends aren't states of it or are too many, or the room is too small or shares
+   * memory with what is read.
    */
   STATE_MACHINE_BAD_ARGUMENT = 1,
 
