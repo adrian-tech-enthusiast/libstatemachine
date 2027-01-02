@@ -55,7 +55,7 @@ struct status_case {
  */
 static const struct status_case status_cases[] = {
   {"the sentence of STATE_MACHINE_OK", STATE_MACHINE_OK, "Nothing is wrong."},
-  {"the sentence of STATE_MACHINE_BAD_ARGUMENT", STATE_MACHINE_BAD_ARGUMENT, "The call is wrong, so nothing was looked at."},
+  {"the sentence of STATE_MACHINE_BAD_ARGUMENT", STATE_MACHINE_BAD_ARGUMENT, "The call is wrong: something is missing, a number of the machine is below 1, its ends aren't states of it or are too many, or the room is too small or shares memory with what is read."},
   {"the sentence of STATE_MACHINE_SIZE_WRONG", STATE_MACHINE_SIZE_WRONG, "The size of the table isn't that of its states and events."},
   {"the sentence of STATE_MACHINE_ENTRY_MISSING", STATE_MACHINE_ENTRY_MISSING, "Nobody wrote this entry of the table."},
   {"the sentence of STATE_MACHINE_ACTION_OUTSIDE", STATE_MACHINE_ACTION_OUTSIDE, "The action of this entry isn't one of the machine."},
